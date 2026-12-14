@@ -47,8 +47,8 @@
     </div>
 
     <div class="error-block">
-      <p class="symptom">On Windows: "DLL load failed while importing _context: The filename or extension is too long"</p>
-      <p>Windows limits a file's full path to 260 characters, and the workflow's files sit deep inside your user folder. Update the workflow to version 0.1.1 or later: its folders were renamed to shorter names for this reason. If it still happens, your Windows user name is long enough to reach the limit again; tell us, quoting the path in the message.</p>
+      <p class="symptom">On Windows: "DLL load failed while importing …: The filename or extension is too long"</p>
+      <p>Windows could not load a library because the workflow's files sit at very long paths inside your user folder. Update the workflow to version 0.2.0 or later, which has shorter folder names and no longer needs the library that failed. If you added the workflow before it was renamed, remove it in Ecoscope Desktop and add it again from <code>https://github.com/wildlife-dynamics/stationary-subject-sighting</code>, so its folder gets the shorter name. If it still happens, your Windows user name is long enough to reach the limit: tell us, quoting the whole message. The <a href="technical-guide.html#windows">technical guide</a> explains the limit.</p>
     </div>
 
     <div class="error-block">

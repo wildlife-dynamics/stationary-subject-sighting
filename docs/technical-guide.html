@@ -57,7 +57,7 @@
         <tr><td>9</td><td>Summarize Subjects (<code>summary</code>)</td><td><code>summarize_subject_visits</code></td><td><code>date_format: "%Y-%m-%d"</code>. One row per subject. See <a href="#summary">summary</a>.</td></tr>
         <tr><td>10–11</td><td>Count Subjects, Subjects Widget</td><td><code>dataframe_count</code>, <code>create_single_value_widget_single_view</code></td><td>Rows of the summary. Title <em>Subjects Monitored</em>.</td></tr>
         <tr><td>12–13</td><td>Count Visits, Visits Widget</td><td>as above</td><td>Rows of the visits table. Title <em>Visits</em>.</td></tr>
-        <tr><td>14</td><td>Overdue Subjects (<code>overdue_subjects</code>)</td><td><code>apply_sql_query</code></td><td><code>SELECT "Subject" FROM df WHERE "Overdue" = 'Yes'</code> on the summary.</td></tr>
+        <tr><td>14</td><td>Overdue Subjects (<code>overdue_subjects</code>)</td><td><code>filter_df</code></td><td>The summary's rows where <code>Overdue</code> equals <code>Yes</code>. A plain filter rather than a SQL query: see <a href="#windows">Windows path lengths</a>.</td></tr>
         <tr><td>15–16</td><td>Count Overdue Subjects, Overdue Widget</td><td><code>dataframe_count</code>, <code>create_single_value_widget_single_view</code></td><td>Title <em>Overdue Subjects</em>. Skipped only when a dependency was skipped, so an empty selection gives 0.</td></tr>
         <tr><td>17–19</td><td>Draw, Save and widget: Overview Timeline</td><td><code>draw_subject_visit_overview</code>, <code>persist_text</code>, <code>create_plot_widget_single_view</code></td><td><code>visit_timeline_all_subjects.html</code>. Title <em>Visits to Every Subject</em>. See <a href="#overview">overview page</a>.</td></tr>
         <tr><td>20–22</td><td>Draw, Save and widget: Monitoring Summary</td><td><code>draw_table</code>, <code>persist_text</code>, <code>create_table_widget_single_view</code></td><td>The twelve summary columns; sorting, filtering and download on. <code>monitoring_summary.html</code>.</td></tr>
@@ -117,11 +117,20 @@
     <table>
       <thead><tr><th>Package</th><th>Version</th><th>Tasks used</th></tr></thead>
       <tbody>
-        <tr><td><code>ecoscope-platform</code></td><td>==2.43.2</td><td><code>set_workflow_details</code>, <code>set_er_connection</code>, <code>set_time_range</code>, <code>get_events</code>, <code>process_events_details</code>, <code>dataframe_count</code>, <code>apply_sql_query</code>, <code>set_groupers</code>, <code>split_groups</code>, <code>draw_table</code>, <code>persist_text</code>, <code>persist_df</code>, the widget tasks, <code>create_files_single_view</code>, <code>gather_dashboard</code></td></tr>
+        <tr><td><code>ecoscope-platform</code></td><td>==2.43.2</td><td><code>set_workflow_details</code>, <code>set_er_connection</code>, <code>set_time_range</code>, <code>get_events</code>, <code>process_events_details</code>, <code>dataframe_count</code>, <code>filter_df</code>, <code>set_groupers</code>, <code>split_groups</code>, <code>draw_table</code>, <code>persist_text</code>, <code>persist_df</code>, the widget tasks, <code>create_files_single_view</code>, <code>gather_dashboard</code></td></tr>
         <tr><td><code>ecoscope-workflows-ext-custom</code></td><td>0.3.4.*</td><td><code>set_subject_visit_settings</code>, <code>get_visit_status_order</code>, <code>prepare_subject_visits</code>, <code>summarize_subject_visits</code>, <code>draw_subject_visit_overview</code>, <code>draw_subject_visit_timeline</code></td></tr>
         <tr><td><code>pydeck</code></td><td>0.9.2 (conda-forge)</td><td>None directly. ext-custom requires this exact version, and the pin lets the solver take it from conda-forge.</td></tr>
       </tbody>
     </table>
+
+    <h2 id="windows">Windows path lengths</h2>
+    <p>Ecoscope Desktop installs a workflow deep inside the user's folder, and the workflow's name is in every file's path twice: once from the repository name and once from the spec's <code>id</code>. On Windows, some compiled Python libraries fail to load when their own path comes close to 260 characters, with <em>"DLL load failed while importing …: The filename or extension is too long"</em>. The ones affected are those built with an embedded Windows manifest, such as pyproj, rasterio and SQLAlchemy; numpy, pandas, scipy and scikit-learn are not.</p>
+    <p>Two things keep this workflow clear of it:</p>
+    <ul>
+      <li><strong>A short name.</strong> The repository and <code>id</code> were shortened to <code>stationary-subject-sighting</code>. The dashboard title is not part of any path and can be as long as it likes.</li>
+      <li><strong>No SQL step.</strong> <code>apply_sql_query</code> loads SQLAlchemy when it runs, and SQLAlchemy's files sit 14 characters deeper than any other library the workflow must load. Step 14 uses <code>filter_df</code> instead. Avoid adding <code>apply_sql_query</code> back.</li>
+    </ul>
+    <p>The longest path that must load is then 141 characters, plus the Windows user name, plus the repository name and the <code>id</code> (27 each), plus 39: 239 for a five-letter user name, which loads. A failing load was seen at 257.</p>
 
     <h2>Metadata, thumbnail and layout</h2>
     <p>The <code>metadata</code> block in <code>spec.yaml</code> (name, description, maintainer, licence, keywords) is what the template catalogue shows. The thumbnail is <code>resources/thumbnail.png</code> (2560×1440, well under the 5 MB limit).</p>

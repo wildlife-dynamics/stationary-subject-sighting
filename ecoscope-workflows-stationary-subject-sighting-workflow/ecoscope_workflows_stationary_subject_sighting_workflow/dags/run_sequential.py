@@ -32,7 +32,7 @@ from ecoscope.platform.tasks.skip import (
 )
 from ecoscope.platform.tasks.skip import any_is_empty_df as any_is_empty_df
 from ecoscope.platform.tasks.skip import never as never
-from ecoscope.platform.tasks.transformation import apply_sql_query as apply_sql_query
+from ecoscope.platform.tasks.transformation import filter_df as filter_df
 from ecoscope_workflows_ext_custom.tasks.analysis import (
     prepare_subject_visits as prepare_subject_visits,
 )
@@ -335,7 +335,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
     )
 
     overdue_subjects = (
-        task(apply_sql_query)
+        task(filter_df)
         .validate()
         .set_task_instance_id("overdue_subjects")
         .handle_errors()
@@ -349,9 +349,11 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         )
         .partial(
             df=summary,
-            query='SELECT "Subject" FROM df WHERE "Overdue" = \'Yes\'',
-            columns=None,
-            sanitize=True,
+            column_name="Overdue",
+            op="equal",
+            value="Yes",
+            reset_index=False,
+            values=None,
             **(params.get("overdue_subjects") or {}),
         )
         .call()

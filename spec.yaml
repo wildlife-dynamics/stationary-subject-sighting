@@ -161,14 +161,18 @@ workflow:
       decimal_places: 0
       data: ${{ workflow.visit_count.return }}
 
+  # A plain filter, not a SQL query: on Windows the SQL task's library (SQLAlchemy) fails to load
+  # from the long folder paths of an installed workflow ("The filename or extension is too long").
   - name: Overdue Subjects
     id: overdue_subjects
-    task: apply_sql_query
+    task: filter_df
     partial:
       df: ${{ workflow.summary.return }}
-      query: SELECT "Subject" FROM df WHERE "Overdue" = 'Yes'
-      columns: null
-      sanitize: true
+      column_name: Overdue
+      op: equal
+      value: "Yes"
+      reset_index: false
+      values: null
 
   - name: Count Overdue Subjects
     id: overdue_count

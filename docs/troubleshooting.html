@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Troubleshooting · Individual Stationary Subject Sighting</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="bar">
+      <a class="brand" href="index.html">Individual Stationary Subject Sighting</a>
+      <nav>
+        <a href="index.html">Overview</a>
+        <a href="user-guide.html">User Guide</a>
+        <a href="technical-guide.html">Technical Guide</a>
+        <a href="troubleshooting.html" class="active">Troubleshooting</a>
+        <a href="https://github.com/wildlife-dynamics/individual-stationary-subject-sighting">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <h1>Troubleshooting</h1>
+    <p class="lede">Errors and odd results while setting up, running or changing the workflow, and what to do about each.</p>
+
+    <h2>The run fails</h2>
+
+    <div class="error-block">
+      <p class="symptom">"No data returned from EarthRanger for get_events"</p>
+      <p>There are no events of the chosen type in the time range. Check the <strong>Visit Event Type</strong> and widen the <strong>Time Range</strong>. Also check that the data source's account can see these events in EarthRanger.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">"Subject ID Field 'Nest ID' is not a field of the … events found. Their fields are: …"</p>
+      <p>The chosen event type has no field titled <strong>Nest ID</strong>. The message lists the fields it does have. Pick the event type that records the visits. If your form names the subject in a field with another title, the workflow needs a small change: see <a href="technical-guide.html#fields">which form fields are read</a>.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">"Status Field 'Status' is not a field of the … events found"</p>
+      <p>As above, for the <strong>Status</strong> field.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">"None of the … events has a value in 'Nest ID', so no visit can be tied to a subject"</p>
+      <p>The event type has the field, but it was left empty in every event of the time range. Fill it in on the events in EarthRanger, or choose a period in which it was used.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">A data source connection fails or times out</p>
+      <p>Check the server address and sign-in details of the connection, and that you can sign in to the same server in a browser with them.</p>
+    </div>
+
+    <h2>The results look wrong</h2>
+
+    <div class="error-block">
+      <p class="symptom">One subject appears as two lanes</p>
+      <p>Its name was typed differently in some visits, e.g. <code>NEST_07</code> and <code>NEST 7</code>. Each different value in Nest ID is a subject. Correct the events in EarthRanger and run again. A choice list for Nest ID prevents this.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">Fewer visits than there are events in EarthRanger</p>
+      <p>Two things are left out on purpose. Events with nothing in Nest ID can't be tied to a subject. And events for the same subject at the same time, which happens when an import is run twice, count as one visit.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">Almost every gap is red, or almost every subject is overdue</p>
+      <p><strong>Required Interval (days)</strong> is shorter than your real visiting schedule. It starts at 30. Set it to the longest time you accept between two visits.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">Every subject is overdue although the team visited them recently</p>
+      <p>The time range ends in the past. The report then shows things as they stood at the end of that period, and visits after it are not read. Set <strong>Until</strong> to today.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">A subject's first visit is shown later than its real first visit</p>
+      <p>Only visits inside the time range are read. Move <strong>Since</strong> back to include earlier ones.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">A status is shown as "Not recorded"</p>
+      <p>The Status field was left empty in that event.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">Two statuses have the same colour</p>
+      <p>There are seven colours. From the eighth status on they are used again with a different marker shape, so read colour and shape together.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">Statuses are in alphabetical order instead of the order of the form's choices</p>
+      <p>The workflow could not read the Status field's choice list, or the field is free text. The run still finishes. Check that Status is a choice list on the event type, and see <a href="technical-guide.html#colours">status colours and shapes</a>.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">The Notes column is empty</p>
+      <p>Expected in this version: the workflow does not read a notes field.</p>
+    </div>
+
+    <h2>Developing</h2>
+
+    <div class="error-block">
+      <p class="symptom">After recompiling, running fails with a missing library or a missing <code>.pixi</code> folder</p>
+      <p><code>--clobber</code> deleted the generated folder's environment. Run <code>pixi install</code> in <code>ecoscope-workflows-individual-stationary-subject-sighting-workflow/</code>, or recompile with <code>--install</code>.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">Compiling fails with "pydeck 0.9.2 is excluded because due to strict channel priority"</p>
+      <p>The <code>pydeck</code> entry is missing from <code>requirements</code> in <code>spec.yaml</code>. ext-custom needs that exact version, and the entry lets the solver take it from conda-forge.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">A mock test case fails with "Additional properties are not allowed"</p>
+      <p>The case in <code>test-cases.yaml</code> sends a setting the form no longer has, usually after a step's <code>partial</code> changed in <code>spec.yaml</code>. Bring the case's <code>params</code> in line with the form.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">CI says the generated files differ from the committed ones</p>
+      <p>Recompile with <code>./dev/recompile.sh --update</code> and commit the changes in the generated folder.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">CI fails at once with "lock file not up-to-date"</p>
+      <p>A lock file was written by a newer pixi than CI's 0.80. See the note under <a href="technical-guide.html">continuous integration</a>.</p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>Individual Stationary Subject Sighting &middot; Wildlife Dynamics</p>
+  </footer>
+</body>
+</html>

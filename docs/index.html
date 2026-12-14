@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Individual Stationary Subject Sighting Workflow</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="bar">
+      <a class="brand" href="index.html">Individual Stationary Subject Sighting</a>
+      <nav>
+        <a href="index.html" class="active">Overview</a>
+        <a href="user-guide.html">User Guide</a>
+        <a href="technical-guide.html">Technical Guide</a>
+        <a href="troubleshooting.html">Troubleshooting</a>
+        <a href="https://github.com/wildlife-dynamics/individual-stationary-subject-sighting">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <h1>Individual Stationary Subject Sighting Workflow</h1>
+    <p class="lede">The monitoring history of subjects that stay in one place and are checked again and again, such as raptor nests: how often each one is visited, when it was last checked, how its status changed, and whether visits keep to the interval you require.</p>
+
+    <figure>
+      <img src="assets/visit-overview.png" alt="Visit timeline: one lane per nest, a marker per visit coloured by status, red lines for gaps over the interval and dotted red lines for overdue nests" />
+      <figcaption>The visit timeline, from synthetic data (made-up nests and visits).</figcaption>
+    </figure>
+
+    <h2>Guides</h2>
+    <div class="card-grid">
+      <a class="card" href="user-guide.html">
+        <h3>User Guide</h3>
+        <p>Load the workflow, fill in the form, run it and read each result.</p>
+      </a>
+      <a class="card" href="technical-guide.html">
+        <h3>Technical Guide</h3>
+        <p>Every step and its settings, how visits, gaps and overdue subjects are worked out, and how to recompile and test.</p>
+      </a>
+      <a class="card" href="troubleshooting.html">
+        <h3>Troubleshooting</h3>
+        <p>Errors and odd results, and what to do about each.</p>
+      </a>
+    </div>
+
+    <h2>What it produces</h2>
+    <ul>
+      <li>Three numbers: <strong>Subjects Monitored</strong>, <strong>Visits</strong> and <strong>Overdue Subjects</strong>.</li>
+      <li><strong>Visits to Every Subject</strong>: a timeline with a lane per subject and a marker per visit, coloured by status. Gaps longer than the required interval are red, and a dotted red line runs on from the last visit of an overdue subject. It scrolls, zooms, filters to overdue subjects or missed intervals, and downloads the visits shown as a CSV file.</li>
+      <li><strong>Monitoring Summary</strong>: one row per subject with its number of visits, first and last visit, last status, days since the last visit, longest gap and whether the interval was kept. Overdue subjects come first.</li>
+      <li>For each subject, picked from a drop-down: <strong>Status at Each Visit</strong>, a chart of how its status moved, and <strong>Visit History</strong>, a table of its visits.</li>
+      <li>The files <code>monitoring_summary.csv</code> and <code>visits.csv</code>.</li>
+    </ul>
+
+    <figure>
+      <img src="assets/monitoring-summary.png" alt="Monitoring Summary table with overdue nests at the top" />
+      <figcaption>The first columns of the Monitoring Summary (synthetic data).</figcaption>
+    </figure>
+
+    <h2>Requirements</h2>
+    <ul>
+      <li>An <strong>EarthRanger connection</strong> set up in Ecoscope, with an account that can see the visit events.</li>
+      <li>A <strong>visit event type</strong> (for example Nest Check) whose form has a field titled <strong>Nest ID</strong>, naming the subject visited, and a field titled <strong>Status</strong>.</li>
+    </ul>
+
+    <h2>Get started</h2>
+    <p>For a first run, set the workflow name, data source, time range and visit event type. Then set <strong>Required Interval (days)</strong> to how often each subject should be visited; it starts at 30. The <a href="user-guide.html">user guide</a> describes each field and each result.</p>
+  </main>
+
+  <footer class="site-footer">
+    <p>Individual Stationary Subject Sighting &middot; Wildlife Dynamics &middot; pictures use synthetic data</p>
+  </footer>
+</body>
+</html>

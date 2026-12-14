@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>User Guide · Individual Stationary Subject Sighting</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="bar">
+      <a class="brand" href="index.html">Individual Stationary Subject Sighting</a>
+      <nav>
+        <a href="index.html">Overview</a>
+        <a href="user-guide.html" class="active">User Guide</a>
+        <a href="technical-guide.html">Technical Guide</a>
+        <a href="troubleshooting.html">Troubleshooting</a>
+        <a href="https://github.com/wildlife-dynamics/individual-stationary-subject-sighting">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <h1>User Guide</h1>
+    <p class="lede">How to load the workflow, fill in its form, run it and read each result. The pictures use synthetic data: made-up nests and visits.</p>
+
+    <h2>1. Load the workflow</h2>
+    <p>In Ecoscope Desktop, add a new workflow template using this repository's URL, <code>https://github.com/wildlife-dynamics/individual-stationary-subject-sighting</code>, then pick <strong>Individual Stationary Subject Sighting</strong> from the templates list.</p>
+
+    <h2>2. What you need</h2>
+    <ul>
+      <li>An <strong>EarthRanger data source</strong> set up in Ecoscope. Its account must be able to see the visit events.</li>
+      <li>A <strong>visit event type</strong>: the report filled in each time a subject is checked, for example <em>Nest Check</em>. Its form must have these two fields.</li>
+    </ul>
+    <table>
+      <thead><tr><th>Field title in EarthRanger</th><th>What it holds</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Nest ID</strong></td><td>The name of the subject visited, e.g. <code>NEST_07</code>. Every visit to the same subject must use the same name; <code>NEST_07</code> and <code>Nest 7</code> count as two subjects.</td></tr>
+        <tr><td><strong>Status</strong></td><td>The subject's status at that visit, e.g. Inactive, Nest building, In progress, Success. A choice list works best, because the order of its choices sets the colours.</td></tr>
+      </tbody>
+    </table>
+    <p>The workflow finds the two fields by their titles. Upper and lower case don't matter, and neither do extra spaces. A visit with nothing in Nest ID is left out.</p>
+
+    <h2>3. Fill in the form</h2>
+    <p>The sections appear in this order.</p>
+
+    <h3>Workflow Details</h3>
+    <table>
+      <thead><tr><th>Field</th><th>Description</th><th>Default</th></tr></thead>
+      <tbody>
+        <tr><td>Workflow Name <em>(required)</em></td><td>A name for this run. It is the dashboard's title.</td><td>None</td></tr>
+        <tr><td>Workflow Description</td><td>A note shown under the title.</td><td><em>(empty)</em></td></tr>
+      </tbody>
+    </table>
+
+    <h3>Data Source</h3>
+    <table>
+      <thead><tr><th>Field</th><th>Description</th><th>Default</th></tr></thead>
+      <tbody><tr><td>Data Source <em>(required)</em></td><td>One of your EarthRanger connections.</td><td>None</td></tr></tbody>
+    </table>
+
+    <h3>Time Range</h3>
+    <table>
+      <thead><tr><th>Field</th><th>Description</th><th>Default</th></tr></thead>
+      <tbody>
+        <tr><td>Since <em>(required)</em></td><td>The start of the period. Visits before it are not read, so the first visit shown for a subject is its first in this period.</td><td>None</td></tr>
+        <tr><td>Until <em>(required)</em></td><td>The end of the period. If it is in the past, the report shows things as they stood on that date.</td><td>None</td></tr>
+        <tr><td>Timezone</td><td>Visit dates and times are shown in this timezone.</td><td>UTC when empty</td></tr>
+      </tbody>
+    </table>
+    <p class="note">Choose a period several times longer than the required interval. A year works well for nests checked every month or two.</p>
+
+    <h3>Get Events</h3>
+    <table>
+      <thead><tr><th>Field</th><th>Description</th><th>Default</th></tr></thead>
+      <tbody><tr><td>Visit Event Type <em>(required)</em></td><td>The event type recorded at each visit, e.g. Nest Check. The list is filled from the data source you chose. Pick more than one only if they share the same fields.</td><td>None</td></tr></tbody>
+    </table>
+
+    <h3>Visit Settings</h3>
+    <table>
+      <thead><tr><th>Field</th><th>Description</th><th>Default</th></tr></thead>
+      <tbody><tr><td>Required Interval (days)</td><td>The longest time allowed between two visits to a subject, from 1 to 3650 days. A gap longer than this is drawn in red, and a subject not visited for longer than this is marked overdue.</td><td><code>30</code></td></tr></tbody>
+    </table>
+
+    <h2>4. Run it</h2>
+    <p>Press <strong>Run</strong>. In our tests a year of checks on 130 nests (560 visits) took about a minute. The dashboard opens when the run finishes.</p>
+
+    <h2>5. Read the results</h2>
+
+    <h3>The three numbers</h3>
+    <ul>
+      <li><strong>Subjects Monitored</strong>: subjects with at least one visit in the time range.</li>
+      <li><strong>Visits</strong>: visits in the time range. A visit imported into EarthRanger twice is counted once.</li>
+      <li><strong>Overdue Subjects</strong>: subjects whose last visit is further back than the required interval.</li>
+    </ul>
+
+    <h3>Visits to Every Subject</h3>
+    <figure>
+      <img src="assets/visit-overview.png" alt="Visit timeline with one lane per nest" />
+      <figcaption>Visits to Every Subject, with a 60-day interval (synthetic data).</figcaption>
+    </figure>
+    <table>
+      <thead><tr><th>What you see</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>A lane</td><td>One subject. Lanes are in name order, with numbers in counting order (NEST_2 before NEST_10).</td></tr>
+        <tr><td>A marker</td><td>One visit. Its colour and shape show the status recorded at that visit; the legend above the lanes names each one.</td></tr>
+        <tr><td>A grey line between two markers</td><td>The gap between the two visits kept to the required interval.</td></tr>
+        <tr><td>A <strong>red line</strong> between two markers</td><td>The gap was longer than the required interval.</td></tr>
+        <tr><td>A <strong>dotted red line</strong> after the last marker</td><td>The subject is overdue: it has not been visited for longer than the required interval.</td></tr>
+        <tr><td>The dashed line on the right</td><td>The report date: today, or the end of the time range if that is in the past.</td></tr>
+        <tr><td>The text under a subject's name</td><td>The date and status of its last visit, or in red how many days it has gone without a visit.</td></tr>
+      </tbody>
+    </table>
+    <p>Red is used only for gaps and overdue subjects, never for a status.</p>
+    <p>The line above the legend sums up the report: the number of subjects and visits, how many are overdue, the interval and the timezone of the dates.</p>
+    <p><strong>Working with the timeline:</strong></p>
+    <ul>
+      <li><strong>Find subject</strong> filters the lanes by name.</li>
+      <li><strong>All / Overdue / Missed interval</strong> show every subject, only the overdue ones, or the ones with at least one red gap. The number beside each is how many subjects it holds.</li>
+      <li><strong>A–Z / Longest unvisited</strong> set the order of the lanes.</li>
+      <li><strong>3M / 6M / 1Y / All</strong> set how much time is shown. Drag sideways to move through time; ctrl + scroll (pinch on a trackpad) zooms.</li>
+      <li>Hover a marker for the visit's date, status and days since the previous visit.</li>
+      <li><strong>Download CSV</strong> saves the visits of the subjects shown. After a search or a filter, that is only the matches.</li>
+    </ul>
+
+    <h3>Monitoring Summary</h3>
+    <figure>
+      <img src="assets/monitoring-summary.png" alt="Monitoring Summary table" />
+      <figcaption>The first columns of the Monitoring Summary (synthetic data).</figcaption>
+    </figure>
+    <p>One row per subject. Overdue subjects come first, the longest unvisited at the top, so the table can be read as a list of where to go next. Click a column heading to sort, or use its filter; the arrow at the top right downloads the table.</p>
+    <table>
+      <thead><tr><th>Column</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td>Subject</td><td>The value of the Nest ID field.</td></tr>
+        <tr><td>Visits</td><td>Number of visits in the time range.</td></tr>
+        <tr><td>First Visit, Last Visit</td><td>Dates of the first and last visit in the time range.</td></tr>
+        <tr><td>Last Status</td><td>The status recorded at the last visit.</td></tr>
+        <tr><td>Days Since Last Visit</td><td>Whole days from the last visit to the report date.</td></tr>
+        <tr><td>Median Days Between Visits</td><td>The middle value of the gaps between one visit and the next. Half the gaps were shorter than this and half longer.</td></tr>
+        <tr><td>Longest Gap (days)</td><td>The longest gap between two visits.</td></tr>
+        <tr><td>Gaps Over Interval</td><td>How many gaps were longer than the required interval.</td></tr>
+        <tr><td>Status Changes</td><td>How many times the status differed from the visit before.</td></tr>
+        <tr><td>Overdue</td><td><strong>Yes</strong> when more than the required interval has passed between the last visit and the report date.</td></tr>
+        <tr><td>Interval Met</td><td><strong>Yes</strong> only when the subject is not overdue <em>and</em> none of its gaps was over the interval.</td></tr>
+      </tbody>
+    </table>
+    <p>A subject with a single visit has no gaps, so its two gap columns are empty.</p>
+
+    <h3>One subject at a time</h3>
+    <p>The dashboard has a <strong>Subject</strong> drop-down. Pick a subject and the two widgets below show it. The numbers, the timeline of every subject and the summary stay the same whichever subject is picked.</p>
+    <figure>
+      <img src="assets/subject-timeline.png" alt="Status at Each Visit chart for one nest" />
+      <figcaption>Status at Each Visit for one nest (synthetic data). The red section is a gap of 107 days against a 60-day interval.</figcaption>
+    </figure>
+    <p><strong>Status at Each Visit</strong> has one row per status the subject has had. Follow the line from left to right to see how the status moved from one visit to the next. A red section is a gap over the interval, and a dotted red line after the last visit means the subject is overdue.</p>
+    <figure>
+      <img src="assets/visit-history.png" alt="Visit History table for one nest" />
+      <figcaption>Visit History for the same nest (synthetic data).</figcaption>
+    </figure>
+    <p><strong>Visit History</strong> lists the subject's visits, oldest first.</p>
+    <table>
+      <thead><tr><th>Column</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td>Visit</td><td>The visit's number for this subject within the time range.</td></tr>
+        <tr><td>Date</td><td>Date and time of the visit, in the form's timezone.</td></tr>
+        <tr><td>Status</td><td>The status recorded. <em>Not recorded</em> when the Status field was left empty.</td></tr>
+        <tr><td>Status Changed</td><td>Whether the status differs from the visit before. Empty for the first visit.</td></tr>
+        <tr><td>Days Since Previous Visit</td><td>The gap from the visit before, in days. Empty for the first visit.</td></tr>
+        <tr><td>Interval Met</td><td>Whether that gap kept to the required interval.</td></tr>
+        <tr><td>Notes</td><td>Empty in this version: the workflow does not read a notes field.</td></tr>
+        <tr><td>Reported By</td><td>The person the event was reported by in EarthRanger.</td></tr>
+        <tr><td>Serial Number</td><td>The event's serial number, to find it in EarthRanger.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Files</h3>
+    <ul>
+      <li><code>monitoring_summary.csv</code>: the Monitoring Summary.</li>
+      <li><code>visits.csv</code>: every visit of every subject, with the columns of Visit History.</li>
+    </ul>
+
+    <h2>6. Common problems</h2>
+    <p>The most common ones are a time range with no visits in it, and an event type with no <strong>Nest ID</strong> field. The <a href="troubleshooting.html">troubleshooting page</a> covers these and others.</p>
+  </main>
+
+  <footer class="site-footer">
+    <p>Individual Stationary Subject Sighting &middot; Wildlife Dynamics &middot; pictures use synthetic data</p>
+  </footer>
+</body>
+</html>

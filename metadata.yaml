@@ -1,0 +1,11 @@
+name: Individual Stationary Subject Sighting
+author:
+- name: Tevin Temu
+  organization: Wildlife Dynamics
+  email: tevin@wildlifedynamics.com
+description: 'The monitoring history of subjects that stay in one place, such as nests, dens and water points.
+  Each visit is an EarthRanger event that names the subject in one of its fields (e.g. Nest ID) and records its
+  status. Shows how often each subject is visited, when it was last checked, how its status changed, and whether
+  visits keep to the required interval: a timeline and summary of every subject, then a timeline and visit table
+  for each one.'
+citation: []

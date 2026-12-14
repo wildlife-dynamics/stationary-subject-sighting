@@ -1,0 +1,424 @@
+id: individual_stationary_subject_sighting
+metadata:
+  name: Individual Stationary Subject Sighting
+  description: >-
+    The monitoring history of subjects that stay in one place, such as nests, dens and water
+    points. Each visit is an EarthRanger event that names the subject in one of its fields (e.g.
+    Nest ID) and records its status. The report shows how often each subject is visited, when it
+    was last checked, how its status changed, and whether visits keep to the required interval:
+    a timeline and summary of every subject, then a timeline and visit table for each one.
+  maintainers:
+    - name: Tevin Temu
+      email: tevin@wildlifedynamics.com
+      role: owner
+  license: BSD-3-Clause
+  readme: README.md
+  thumbnail: resources/thumbnail.png
+  keywords:
+    - monitoring
+    - nests
+    - dens
+    - water points
+    - visits
+    - stationary subjects
+    - timeline
+    - earthranger
+
+requirements:
+  - name: ecoscope-platform
+    version: ==2.43.2
+    channel: https://repo.prefix.dev/ecoscope-workflows/
+
+  - name: ecoscope-workflows-ext-custom
+    version: "0.3.4.*"
+    channel: https://repo.prefix.dev/ecoscope-workflows-custom/
+
+  - name: pydeck
+    version: 0.9.2
+    channel: conda-forge
+
+rjsf-overrides:
+  properties:
+    # Visit Events: a picker filled from the chosen data source.
+    visit_events.properties.event_types.title: Visit Event Type
+    visit_events.properties.event_types.description: >-
+      The event type recorded at each visit, e.g. Nest Check. Pick more than one only if they
+      share the same fields.
+    visit_events.properties.event_types.minItems: 1
+    visit_events.properties.event_types.ecoscope:transform:
+      - transformer: EarthRangerEnumResolver
+        transformer_kws:
+          type: event_type
+          depends_on: properties.er_client_name.properties.data_source.properties.name
+
+task-instance-defaults:
+  skipif:
+    conditions:
+      - any_is_empty_df
+      - any_dependency_skipped
+
+workflow:
+  - name: Workflow Details
+    id: workflow_details
+    task: set_workflow_details
+
+  - name: Data Source
+    id: er_client_name
+    task: set_er_connection
+
+  - name: Time Range
+    id: time_range
+    task: set_time_range
+    partial:
+      time_format: "%d %b %Y"
+
+  - name: Get Events
+    id: visit_events
+    task: get_events
+    partial:
+      client: ${{ workflow.er_client_name.return }}
+      time_range: ${{ workflow.time_range.return }}
+      event_columns: null
+      event_states: null
+      include_null_geometry: true
+      raise_on_empty: true
+      include_details: true
+      include_updates: false
+      include_related_events: false
+      include_display_values: false
+      force_point_geometry: true
+
+  - name: Visit Settings
+    id: visit_settings
+    task: set_subject_visit_settings
+    partial:
+      subject_field: Nest ID
+      status_field: Status
+      notes_field: null
+
+  - name: Label Event Details
+    id: labelled_events
+    task: process_events_details
+    partial:
+      df: ${{ workflow.visit_events.return }}
+      client: ${{ workflow.er_client_name.return }}
+      map_to_titles: true
+      ordered: true
+
+  - name: Get Status Order
+    id: status_order
+    task: get_visit_status_order
+    partial:
+      client: ${{ workflow.er_client_name.return }}
+      events: ${{ workflow.visit_events.return }}
+      settings: ${{ workflow.visit_settings.return }}
+
+  - name: Prepare Visits
+    id: visits
+    task: prepare_subject_visits
+    partial:
+      events: ${{ workflow.labelled_events.return }}
+      settings: ${{ workflow.visit_settings.return }}
+      time_range: ${{ workflow.time_range.return }}
+      date_format: "%Y-%m-%d %H:%M"
+      status_order: ${{ workflow.status_order.return }}
+
+  - name: Summarize Subjects
+    id: summary
+    task: summarize_subject_visits
+    partial:
+      visits: ${{ workflow.visits.return }}
+      settings: ${{ workflow.visit_settings.return }}
+      time_range: ${{ workflow.time_range.return }}
+      date_format: "%Y-%m-%d"
+
+  # --- Headline numbers --------------------------------------------------------------------------
+  - name: Count Subjects
+    id: subject_count
+    task: dataframe_count
+    partial:
+      df: ${{ workflow.summary.return }}
+
+  - name: Subjects Widget
+    id: subject_count_widget
+    task: create_single_value_widget_single_view
+    partial:
+      title: Subjects Monitored
+      decimal_places: 0
+      data: ${{ workflow.subject_count.return }}
+
+  - name: Count Visits
+    id: visit_count
+    task: dataframe_count
+    partial:
+      df: ${{ workflow.visits.return }}
+
+  - name: Visits Widget
+    id: visit_count_widget
+    task: create_single_value_widget_single_view
+    partial:
+      title: Visits
+      decimal_places: 0
+      data: ${{ workflow.visit_count.return }}
+
+  - name: Overdue Subjects
+    id: overdue_subjects
+    task: apply_sql_query
+    partial:
+      df: ${{ workflow.summary.return }}
+      query: SELECT "Subject" FROM df WHERE "Overdue" = 'Yes'
+      columns: null
+      sanitize: true
+
+  - name: Count Overdue Subjects
+    id: overdue_count
+    task: dataframe_count
+    skipif:
+      conditions:
+        - any_dependency_skipped
+    partial:
+      df: ${{ workflow.overdue_subjects.return }}
+
+  - name: Overdue Widget
+    id: overdue_count_widget
+    task: create_single_value_widget_single_view
+    skipif:
+      conditions:
+        - any_dependency_skipped
+    partial:
+      title: Overdue Subjects
+      decimal_places: 0
+      data: ${{ workflow.overdue_count.return }}
+
+  # --- Every subject on one timeline -------------------------------------------------------------
+  - name: Draw Overview Timeline
+    id: overview_timeline
+    task: draw_subject_visit_overview
+    partial:
+      visits: ${{ workflow.visits.return }}
+      settings: ${{ workflow.visit_settings.return }}
+      time_range: ${{ workflow.time_range.return }}
+
+  - name: Save Overview Timeline
+    id: overview_timeline_url
+    task: persist_text
+    partial:
+      text: ${{ workflow.overview_timeline.return }}
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      filename: visit_timeline_all_subjects.html
+      filename_suffix: null
+
+  - name: Overview Timeline Widget
+    id: overview_timeline_widget
+    task: create_plot_widget_single_view
+    partial:
+      title: Visits to Every Subject
+      data: ${{ workflow.overview_timeline_url.return }}
+
+  # --- Monitoring summary, one row per subject ---------------------------------------------------
+  - name: Draw Monitoring Summary
+    id: summary_table
+    task: draw_table
+    partial:
+      dataframe: ${{ workflow.summary.return }}
+      columns:
+        - Subject
+        - Visits
+        - First Visit
+        - Last Visit
+        - Last Status
+        - Days Since Last Visit
+        - Median Days Between Visits
+        - Longest Gap (days)
+        - Gaps Over Interval
+        - Status Changes
+        - Overdue
+        - Interval Met
+      table_config:
+        enable_sorting: true
+        enable_filtering: true
+        enable_download: true
+        hide_header: false
+
+  - name: Save Monitoring Summary
+    id: summary_table_url
+    task: persist_text
+    partial:
+      text: ${{ workflow.summary_table.return }}
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      filename: monitoring_summary.html
+      filename_suffix: null
+
+  - name: Monitoring Summary Widget
+    id: summary_table_widget
+    task: create_table_widget_single_view
+    partial:
+      title: Monitoring Summary
+      data: ${{ workflow.summary_table_url.return }}
+
+  - name: Group by Subject
+    id: groupers
+    task: set_groupers
+    partial:
+      groupers:
+        - index_name: Subject
+
+  - name: Split Visits by Subject
+    id: subject_visits
+    task: split_groups
+    partial:
+      df: ${{ workflow.visits.return }}
+      groupers: ${{ workflow.groupers.return }}
+
+  - name: Draw Subject Timeline
+    id: subject_timeline
+    task: draw_subject_visit_timeline
+    partial:
+      settings: ${{ workflow.visit_settings.return }}
+      time_range: ${{ workflow.time_range.return }}
+      lanes: Status
+      lane_height: 40
+      layout_style: null
+      output_type: html
+    mapvalues:
+      argnames: visits
+      argvalues: ${{ workflow.subject_visits.return }}
+
+  - name: Save Subject Timeline
+    id: subject_timeline_url
+    task: persist_text
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+    mapvalues:
+      argnames: text
+      argvalues: ${{ workflow.subject_timeline.return }}
+
+  - name: Subject Timeline Widgets
+    id: subject_timeline_views
+    task: create_plot_widget_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      title: Status at Each Visit
+    map:
+      argnames:
+        - view
+        - data
+      argvalues: ${{ workflow.subject_timeline_url.return }}
+
+  - name: Subject Timeline Widget
+    id: subject_timeline_widget
+    task: merge_widget_views
+    partial:
+      widgets: ${{ workflow.subject_timeline_views.return }}
+
+  - name: Draw Visit Table
+    id: subject_table
+    task: draw_table
+    partial:
+      columns:
+        - Visit
+        - Date
+        - Status
+        - Status Changed
+        - Days Since Previous Visit
+        - Interval Met
+        - Notes
+        - Reported By
+        - Serial Number
+      table_config:
+        enable_sorting: true
+        enable_filtering: false
+        enable_download: true
+        hide_header: false
+    mapvalues:
+      argnames: dataframe
+      argvalues: ${{ workflow.subject_visits.return }}
+
+  - name: Save Visit Table
+    id: subject_table_url
+    task: persist_text
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+    mapvalues:
+      argnames: text
+      argvalues: ${{ workflow.subject_table.return }}
+
+  - name: Visit Table Widgets
+    id: subject_table_views
+    task: create_table_widget_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      title: Visit History
+    map:
+      argnames:
+        - view
+        - data
+      argvalues: ${{ workflow.subject_table_url.return }}
+
+  - name: Visit Table Widget
+    id: subject_table_widget
+    task: merge_widget_views
+    partial:
+      widgets: ${{ workflow.subject_table_views.return }}
+
+  # --- Downloads ---------------------------------------------------------------------------------
+  - name: Save Visits CSV
+    id: visits_csv
+    task: persist_df
+    partial:
+      df: ${{ workflow.visits.return }}
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      filename: visits
+      filetype: csv
+      columns:
+        - Subject
+        - Visit
+        - Date
+        - Status
+        - Status Changed
+        - Days Since Previous Visit
+        - Interval Met
+        - Notes
+        - Reported By
+        - Serial Number
+      sanitize: true
+
+  - name: Save Monitoring Summary CSV
+    id: summary_csv
+    task: persist_df
+    partial:
+      df: ${{ workflow.summary.return }}
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      filename: monitoring_summary
+      filetype: csv
+      columns: null
+      sanitize: true
+
+  - name: CSV Files
+    id: csv_files
+    task: create_files_single_view
+    partial:
+      files:
+        - ${{ workflow.summary_csv.return }}
+        - ${{ workflow.visits_csv.return }}
+
+  - name: Create Dashboard
+    id: dashboard
+    task: gather_dashboard
+    partial:
+      details: ${{ workflow.workflow_details.return }}
+      widgets:
+        - ${{ workflow.subject_count_widget.return }}
+        - ${{ workflow.visit_count_widget.return }}
+        - ${{ workflow.overdue_count_widget.return }}
+        - ${{ workflow.overview_timeline_widget.return }}
+        - ${{ workflow.summary_table_widget.return }}
+        - ${{ workflow.subject_timeline_widget.return }}
+        - ${{ workflow.subject_table_widget.return }}
+      time_range: ${{ workflow.time_range.return }}
+      groupers: ${{ workflow.groupers.return }}
+      files: ${{ workflow.csv_files.return }}

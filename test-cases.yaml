@@ -1,0 +1,93 @@
+# Test cases for dev/pytest-cli.sh.
+#
+# - base, default-interval: mock cases on made-up Nest Check events (dev/mock-io, built by
+#   dev/fixtures/build_mock_fixtures.py). They need no EarthRanger connection; CI runs them
+#   (dev/pytest-cli.sh --all --mock-only).
+# - wildlife-dynamics: a live run against the Wildlife Dynamics test instance. It needs that
+#   connection's settings in the environment, so CI skips it; run it locally before a release.
+
+wildlife-dynamics:
+  name: Wildlife Dynamics nest checks
+  description: >-
+    Live run on the nest checks on the Wildlife Dynamics test instance: Nest Check events,
+    visits due every 60 days. The workflow reads the subject from "Nest ID" and the status from
+    "Status", with no notes. Each check was imported two to four times on this instance, so it
+    also exercises the merging of repeated imports.
+  mock_io: false
+  params:
+    workflow_details:
+      name: Nest Monitoring
+      description: Nest checks from April 2023 to February 2024.
+    er_client_name:
+      data_source:
+        name: Wildlife Dynamics
+    time_range:
+      since: "2023-04-01T00:00:00"
+      until: "2024-02-29T23:59:59"
+      timezone:
+        label: Africa/Nairobi (UTC+03:00)
+        tzCode: Africa/Nairobi
+        name: (UTC+03:00) Nairobi
+        utc: "+03:00"
+    visit_events:
+      event_types:
+        - nest_check
+    visit_settings:
+      required_interval_days: 60
+
+# A mock run never connects, so the Data Source name is a placeholder and the events are the
+# made-up ones whatever the Visit Event Type says.
+
+base:
+  name: Base case
+  description: >-
+    A year of made-up nest checks: 24 nests, 209 visits after merging six repeated imports and
+    leaving out a check with no Nest ID, visits due every 60 days.
+  mock_io: true
+  params:
+    workflow_details:
+      name: Nest Monitoring
+      description: Made-up nest checks, January to December 2025.
+    er_client_name:
+      data_source:
+        name: example_earthranger
+    time_range:
+      since: "2025-01-01T00:00:00"
+      until: "2025-12-31T23:59:59"
+      timezone:
+        label: Africa/Nairobi (UTC+03:00)
+        tzCode: Africa/Nairobi
+        name: (UTC+03:00) Nairobi
+        utc: "+03:00"
+    visit_events:
+      event_types:
+        - nest_check
+    visit_settings:
+      required_interval_days: 60
+
+default-interval:
+  name: Default 30-day interval
+  description: >-
+    The form as a new user might leave it: no description and the default 30-day interval, so
+    most gaps are flagged.
+  mock_io: true
+  params:
+    workflow_details:
+      name: Nest Monitoring
+      description: ""
+    er_client_name:
+      data_source:
+        name: example_earthranger
+    time_range:
+      since: "2025-01-01T00:00:00"
+      until: "2025-12-31T23:59:59"
+      timezone:
+        label: Africa/Nairobi (UTC+03:00)
+        tzCode: Africa/Nairobi
+        name: (UTC+03:00) Nairobi
+        utc: "+03:00"
+    visit_events:
+      event_types:
+        - nest_check
+    visit_settings:
+      required_interval_days: 30

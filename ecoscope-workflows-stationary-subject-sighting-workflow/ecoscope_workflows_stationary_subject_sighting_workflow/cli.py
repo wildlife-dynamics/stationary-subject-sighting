@@ -13,7 +13,7 @@ from urllib.request import url2pathname
 
 import click
 
-RELEASE_NAME = "ecoscope-workflows-individual-stationary-subject-sighting-workflow"
+RELEASE_NAME = "ecoscope-workflows-stationary-subject-sighting-workflow"
 
 
 @click.group()

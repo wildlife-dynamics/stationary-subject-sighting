@@ -19,8 +19,8 @@ Check) that names the nest and records its status.
 - Gives each subject its own view, picked from a drop-down: how its status moved from visit to
   visit, and a table of its visits.
 
-Documentation: [https://wildlife-dynamics.github.io/individual-stationary-subject-sighting/](https://wildlife-dynamics.github.io/individual-stationary-subject-sighting/).
-Start with the [user guide](https://wildlife-dynamics.github.io/individual-stationary-subject-sighting/user-guide.html).
+Documentation: [https://wildlife-dynamics.github.io/stationary-subject-sighting/](https://wildlife-dynamics.github.io/stationary-subject-sighting/).
+Start with the [user guide](https://wildlife-dynamics.github.io/stationary-subject-sighting/user-guide.html).
 
 ## Prerequisites
 
@@ -125,12 +125,12 @@ number. The Notes column is empty in this version.
 
 ## Documentation
 
-- [Overview](https://wildlife-dynamics.github.io/individual-stationary-subject-sighting/): the documentation site.
-- [User guide](https://wildlife-dynamics.github.io/individual-stationary-subject-sighting/user-guide.html):
+- [Overview](https://wildlife-dynamics.github.io/stationary-subject-sighting/): the documentation site.
+- [User guide](https://wildlife-dynamics.github.io/stationary-subject-sighting/user-guide.html):
   loading the workflow, the form field by field, and how to read each result.
-- [Technical guide](https://wildlife-dynamics.github.io/individual-stationary-subject-sighting/technical-guide.html):
+- [Technical guide](https://wildlife-dynamics.github.io/stationary-subject-sighting/technical-guide.html):
   steps, tasks, how visits, gaps and overdue subjects are worked out, and how to recompile and test.
-- [Troubleshooting](https://wildlife-dynamics.github.io/individual-stationary-subject-sighting/troubleshooting.html):
+- [Troubleshooting](https://wildlife-dynamics.github.io/stationary-subject-sighting/troubleshooting.html):
   errors and odd results, and what to do about each.
 
 The pictures in this README and the guides use synthetic data.

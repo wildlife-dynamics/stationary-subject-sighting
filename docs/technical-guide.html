@@ -15,7 +15,7 @@
         <a href="user-guide.html">User Guide</a>
         <a href="technical-guide.html" class="active">Technical Guide</a>
         <a href="troubleshooting.html">Troubleshooting</a>
-        <a href="https://github.com/wildlife-dynamics/individual-stationary-subject-sighting">GitHub</a>
+        <a href="https://github.com/wildlife-dynamics/stationary-subject-sighting">GitHub</a>
       </nav>
     </div>
   </header>
@@ -129,7 +129,7 @@
     <p><code>layout.json</code> places the seven dashboard widgets: the three number tiles in one row at the top, then the overview, the summary, the subject's status timeline and its visit table, each full width.</p>
 
     <h2>Recompiling</h2>
-    <p><code>spec.yaml</code> is the source. <code>ecoscope-workflows-individual-stationary-subject-sighting-workflow/</code> is generated from it by wt-compiler; the package name comes from the spec's <code>id</code>.</p>
+    <p><code>spec.yaml</code> is the source. <code>ecoscope-workflows-stationary-subject-sighting-workflow/</code> is generated from it by wt-compiler; the package name comes from the spec's <code>id</code>.</p>
     <pre><code>./dev/recompile.sh --update   # keeps the lock file
 ./dev/recompile.sh --install  # a new lock file, and the packages installed</code></pre>
     <p class="note">Both use <code>--clobber</code>, which deletes the generated folder <em>including its <code>.pixi</code> environment</em>. Run <code>pixi install</code> in the generated folder before running anything from it again. <code>--install</code> also resets <code>VERSION.yaml</code> to 0.0.0: set it above the last version after every compile.</p>
@@ -144,12 +144,12 @@
         <tr><td><code>wildlife-dynamics</code></td><td>Live, Wildlife Dynamics test instance: Nest Check events from April 2023 to February 2024, a 60-day interval. Needs that connection's settings in the environment.</td></tr>
       </tbody>
     </table>
-    <pre><code>./dev/pytest-cli.sh individual-stationary-subject-sighting --all --mock-only    # the two synthetic cases
-./dev/pytest-cli.sh individual-stationary-subject-sighting --case wildlife-dynamics --skip-setup</code></pre>
+    <pre><code>./dev/pytest-cli.sh stationary-subject-sighting --all --mock-only    # the two synthetic cases
+./dev/pytest-cli.sh stationary-subject-sighting --case wildlife-dynamics --skip-setup</code></pre>
     <p>In a mock case every EarthRanger step returns its package's example data, except Label Event Details, which is given <code>dev/mock-io/process-events-details.example-return.parquet</code>. Rebuild that file with the script, never by hand:</p>
-    <pre><code>pixi run --manifest-path ecoscope-workflows-individual-stationary-subject-sighting-workflow/pixi.toml \
+    <pre><code>pixi run --manifest-path ecoscope-workflows-stationary-subject-sighting-workflow/pixi.toml \
     python dev/fixtures/build_mock_fixtures.py</code></pre>
-    <p>Outputs land in <code>/tmp/workflow-test-results/individual-stationary-subject-sighting/&lt;case&gt;/</code>. The CLI exits 0 even when a run fails; <code>pytest-cli.sh</code> reads <code>result.json</code> and reports the error.</p>
+    <p>Outputs land in <code>/tmp/workflow-test-results/stationary-subject-sighting/&lt;case&gt;/</code>. The CLI exits 0 even when a run fails; <code>pytest-cli.sh</code> reads <code>result.json</code> and reports the error.</p>
 
     <h2>Continuous integration</h2>
     <p><code>.github/workflows/test.yml</code> runs on pull requests and on pushes to <code>main</code>:</p>

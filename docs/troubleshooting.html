@@ -15,7 +15,7 @@
         <a href="user-guide.html">User Guide</a>
         <a href="technical-guide.html">Technical Guide</a>
         <a href="troubleshooting.html" class="active">Troubleshooting</a>
-        <a href="https://github.com/wildlife-dynamics/individual-stationary-subject-sighting">GitHub</a>
+        <a href="https://github.com/wildlife-dynamics/stationary-subject-sighting">GitHub</a>
       </nav>
     </div>
   </header>
@@ -44,6 +44,11 @@
     <div class="error-block">
       <p class="symptom">"None of the … events has a value in 'Nest ID', so no visit can be tied to a subject"</p>
       <p>The event type has the field, but it was left empty in every event of the time range. Fill it in on the events in EarthRanger, or choose a period in which it was used.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">On Windows: "DLL load failed while importing _context: The filename or extension is too long"</p>
+      <p>Windows limits a file's full path to 260 characters, and the workflow's files sit deep inside your user folder. Update the workflow to version 0.1.1 or later: its folders were renamed to shorter names for this reason. If it still happens, your Windows user name is long enough to reach the limit again; tell us, quoting the path in the message.</p>
     </div>
 
     <div class="error-block">
@@ -102,7 +107,7 @@
 
     <div class="error-block">
       <p class="symptom">After recompiling, running fails with a missing library or a missing <code>.pixi</code> folder</p>
-      <p><code>--clobber</code> deleted the generated folder's environment. Run <code>pixi install</code> in <code>ecoscope-workflows-individual-stationary-subject-sighting-workflow/</code>, or recompile with <code>--install</code>.</p>
+      <p><code>--clobber</code> deleted the generated folder's environment. Run <code>pixi install</code> in <code>ecoscope-workflows-stationary-subject-sighting-workflow/</code>, or recompile with <code>--install</code>.</p>
     </div>
 
     <div class="error-block">

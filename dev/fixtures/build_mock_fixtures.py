@@ -17,7 +17,7 @@ comes from an EarthRanger site. The events are built to show each thing the repo
 
 Run it from the repo root, in the compiled workflow's environment:
 
-    pixi run --manifest-path ecoscope-workflows-individual-stationary-subject-sighting-workflow/pixi.toml \\
+    pixi run --manifest-path ecoscope-workflows-stationary-subject-sighting-workflow/pixi.toml \\
         python dev/fixtures/build_mock_fixtures.py
 
 It writes dev/mock-io/process-events-details.example-return.parquet. The events are seeded, so

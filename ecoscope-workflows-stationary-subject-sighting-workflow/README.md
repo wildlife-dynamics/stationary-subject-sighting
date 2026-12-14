@@ -5,8 +5,8 @@
 
 ```yaml
 # fingerprint:
-artifacts_sha256_basic: ab90adfcc36a41692f7a72080768426316338ce9779b1c19221fa05979ef9996
-artifacts_sha256_strict: 98eef684fa9f8280c73c8bcb5b3d2923f0fbf4dbd9dc2adfc15bfd3240876508
+artifacts_sha256_basic: edc8011ae1f2b3c6f872ff437eadc2f4dded809f6cd0b03847f8398918d303a7
+artifacts_sha256_strict: 3b5af22e983dd46df68cc20bf3f3a89b40bfa32f12ac66827ee166eb907040a6
 installed_requirements:
 - channel: https://repo.prefix.dev/ecoscope-workflows/
   name: ecoscope-platform
@@ -18,10 +18,10 @@ installed_requirements:
   name: pydeck
   version: {version: ==0.9.2}
 params_sha256: aa5132644e4f2de3e655191cd9205e986c8744600c83e60690d88cecf355bbcd
-spec_sha256: 8bd8c1ee6288e52b2ce6d1857ccfbd6b360017cc81f4342d6a2673f279ee1986
+spec_sha256: eacc8bb0a538e5b47dab8d116e17899093c07e1a99893de20027ba879569c339
 
 ```
 
-# ecoscope-workflows-individual-stationary-subject-sighting-workflow
+# ecoscope-workflows-stationary-subject-sighting-workflow
 
 ![](graph.png)

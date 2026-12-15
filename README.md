@@ -18,6 +18,9 @@ Check) that names the nest and records its status.
   days since the last visit, longest gap and whether the interval was kept.
 - Gives each subject its own view, picked from a drop-down: how its status moved from visit to
   visit, and a table of its visits.
+- Can split the report by the regions of an EarthRanger spatial feature group, such as
+  conservancies: a second drop-down narrows the numbers, the timeline and the summary to one
+  region.
 
 Documentation: [https://wildlife-dynamics.github.io/stationary-subject-sighting/](https://wildlife-dynamics.github.io/stationary-subject-sighting/).
 Start with the [user guide](https://wildlife-dynamics.github.io/stationary-subject-sighting/user-guide.html).
@@ -35,6 +38,9 @@ Start with the [user guide](https://wildlife-dynamics.github.io/stationary-subje
    | **Nest ID** | The name of the subject visited. Every visit to the same subject must use the same name. |
    | **Status** | The subject's status at that visit. A choice list works best: the order of its choices sets the colours. |
 
+4. **Optional: a spatial feature group** in EarthRanger that holds polygons, to split the report
+   by region.
+
 ## Fill in the form
 
 | Section | Field | What to enter | Default |
@@ -44,6 +50,8 @@ Start with the [user guide](https://wildlife-dynamics.github.io/stationary-subje
 | Data Source | Data Source | Your EarthRanger connection | required |
 | Time Range | Since, Until | The period to read visits from | required |
 | Time Range | Timezone | Visit dates are shown in this timezone | optional (UTC when empty) |
+| Group Data | Group by: Category | **Subject** gives the drop-down of subjects. Leave it on | Subject |
+| Group Data | Group by: Spatial | Add it to split the report by region, then pick the spatial feature group under Spatial Regions | none |
 | Get Events | Visit Event Type | The event type recorded at each visit, picked from the data source's event types. Pick more than one only if they share the same fields | required |
 | Visit Settings | Required Interval (days) | The longest time allowed between two visits, from 1 to 3650 days. Longer gaps, and subjects not visited for longer than this, are flagged | `30` |
 
@@ -98,10 +106,28 @@ One row per subject. Overdue subjects come first, the longest unvisited at the t
 
 A subject with one visit has no gaps, so its gap columns are empty.
 
+### Grouping by region
+
+![The timeline narrowed to one region (synthetic data)](docs/assets/region-overview.png)
+
+Add **Spatial** under Group Data and pick a spatial feature group. The dashboard gets a second
+drop-down, named after the feature group, that lists its regions.
+
+- **What the region drop-down changes.** The three numbers, the timeline of every subject and
+  the summary show only the subjects of the region picked.
+- **Where a subject belongs.** Each subject is placed in one region: the region of its most recent
+  visit that has a location. All its visits go with it, even if some were recorded from across a
+  boundary.
+- **No region.** Subjects that lie in none of the regions, or whose visits have no location, are
+  listed under **No region**, so no subject drops out of the report.
+- **The two drop-downs are independent.** The Subject drop-down lists every subject. Picking a
+  subject that is not in the region picked leaves the widgets empty; pick one that the region's
+  timeline shows.
+
 ### Each subject's view
 
-Pick a subject from the dashboard's drop-down. The two widgets below change with it; the widgets
-above stay the same.
+Pick a subject from the dashboard's drop-down. The two widgets below change with it. The widgets
+above stay the same for every subject (of the region, when grouped by region).
 
 ![Status at Each Visit for one subject (synthetic data)](docs/assets/subject-timeline.png)
 
@@ -111,18 +137,18 @@ from the bottom up: Inactive, In progress, Success, Post fledging; other statuse
 
 ![Visit History for one subject (synthetic data)](docs/assets/visit-history.png)
 
-**Visit History** lists the subject's visits: date, status, whether the status changed, days since
-the previous visit, whether that kept to the interval, who reported it and the event's serial
-number. The Notes column is empty in this version.
+**Visit History** lists the subject's visits: subject, date, status, whether the status changed,
+days since the previous visit, whether that kept to the interval, who reported it and the event's
+serial number. The Notes column is empty in this version.
 
 ## Outputs
 
 - **Dashboard**: the three numbers, the visit timeline, the summary table, and a status timeline
   and visit table for each subject.
-- `monitoring_summary.csv`: the summary table.
+- `monitoring_summary.csv`: the summary of every subject, with a column for its region when the
+  report is grouped by region.
 - `visits.csv`: every visit of every subject.
-- `visit_timeline_all_subjects.html` and `monitoring_summary.html`: the timeline and the table
-  as pages.
+- The timelines and tables as HTML pages, one per region and per subject.
 
 ## Documentation
 

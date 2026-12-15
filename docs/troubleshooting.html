@@ -52,11 +52,41 @@
     </div>
 
     <div class="error-block">
+      <p class="symptom">"No objects to concatenate" at Fetch Spatial Feature Groups</p>
+      <p>The spatial feature group picked under Group Data has no features the platform can read. Pick a feature group that holds polygons, or remove the Spatial grouper.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">"There are no polygons in Feature Group …"</p>
+      <p>The feature group holds only lines or points. A region must be a polygon.</p>
+    </div>
+
+    <div class="error-block">
       <p class="symptom">A data source connection fails or times out</p>
       <p>Check the server address and sign-in details of the connection, and that you can sign in to the same server in a browser with them.</p>
     </div>
 
     <h2>The results look wrong</h2>
+
+    <div class="error-block">
+      <p class="symptom">Grouped by region: the widgets are empty</p>
+      <p>The subject picked is not in the region picked. The two drop-downs are independent, and the Subject drop-down lists every subject. Pick a subject that the region's timeline shows, or change the region.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">Grouped by region: many subjects are under "No region"</p>
+      <p>They lie outside every polygon of the feature group, or their visits have no location. Check that the feature group covers the area, and that the visit events are recorded with a location.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">Grouped by region: a subject is in the wrong region</p>
+      <p>A subject goes to the region of its most recent visit that has a location. If that visit was recorded from the wrong side of a boundary, correct its location in EarthRanger and run again.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">The status chart shows many subjects tangled together</p>
+      <p>Subject was removed from Group Data, so each view holds every subject (of the region). Add <strong>Category → Subject</strong> back.</p>
+    </div>
 
     <div class="error-block">
       <p class="symptom">One subject appears as two lanes</p>

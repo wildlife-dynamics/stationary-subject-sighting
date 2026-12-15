@@ -51,6 +51,7 @@
       <li><strong>Visits to Every Subject</strong>: a timeline with a lane per subject and a marker per visit, coloured by status. Gaps longer than the required interval are red, and a dotted red line runs on from the last visit of an overdue subject. It scrolls, zooms, filters to overdue subjects or missed intervals, and downloads the visits shown as a CSV file.</li>
       <li><strong>Monitoring Summary</strong>: one row per subject with its number of visits, first and last visit, last status, days since the last visit, longest gap and whether the interval was kept. Overdue subjects come first.</li>
       <li>For each subject, picked from a drop-down: <strong>Status at Each Visit</strong>, a chart of how its status moved, and <strong>Visit History</strong>, a table of its visits.</li>
+      <li>Optionally, a <strong>region drop-down</strong>: pick a spatial feature group on the form (e.g. conservancies) and the numbers, the timeline and the summary narrow to one of its regions. Each subject sits in one region, and subjects outside every region are kept under <em>No region</em>.</li>
       <li>The files <code>monitoring_summary.csv</code> and <code>visits.csv</code>.</li>
     </ul>
 
@@ -63,6 +64,7 @@
     <ul>
       <li>An <strong>EarthRanger connection</strong> set up in Ecoscope, with an account that can see the visit events.</li>
       <li>A <strong>visit event type</strong> (for example Nest Check) whose form has a field titled <strong>Nest ID</strong>, naming the subject visited, and a field titled <strong>Status</strong>.</li>
+      <li>Optional: a <strong>spatial feature group</strong> holding polygons, to split the report by region.</li>
     </ul>
 
     <h2>Get started</h2>

@@ -40,6 +40,7 @@
       </tbody>
     </table>
     <p>The workflow finds the two fields by their titles. Upper and lower case don't matter, and neither do extra spaces. A visit with nothing in Nest ID is left out.</p>
+    <p><strong>Optional:</strong> to split the report by region, a <strong>spatial feature group</strong> in EarthRanger that holds polygons, for example your conservancies or blocks.</p>
 
     <h2>3. Fill in the form</h2>
     <p>The sections appear in this order.</p>
@@ -69,6 +70,16 @@
       </tbody>
     </table>
     <p class="note">Choose a period several times longer than the required interval. A year works well for nests checked every month or two.</p>
+
+    <h3>Group Data</h3>
+    <p>Sets the drop-downs of the dashboard: one per entry.</p>
+    <table>
+      <thead><tr><th>Group by</th><th>Description</th><th>Default</th></tr></thead>
+      <tbody>
+        <tr><td>Category → Subject</td><td>A drop-down of subjects, for the status chart and the visit table. Leave it on. Without it, those two widgets show every subject at once.</td><td>On</td></tr>
+        <tr><td>Spatial → Spatial Regions</td><td>A drop-down of the regions of a spatial feature group, picked from the data source's feature groups. It narrows the numbers, the timeline of every subject and the summary to one region. See <a href="#regions">grouping by region</a>.</td><td>None</td></tr>
+      </tbody>
+    </table>
 
     <h3>Get Events</h3>
     <table>
@@ -147,6 +158,20 @@
     </table>
     <p>A subject with a single visit has no gaps, so its two gap columns are empty.</p>
 
+    <h3 id="regions">Grouping by region</h3>
+    <figure>
+      <img src="assets/region-overview.png" alt="Visit timeline showing the five nests of one region" />
+      <figcaption>The timeline with the region drop-down on East: its five nests, two of them overdue (synthetic data).</figcaption>
+    </figure>
+    <p>When a spatial feature group is added under Group Data, the dashboard gets a second drop-down, named after the feature group, listing its regions.</p>
+    <ul>
+      <li><strong>What it changes.</strong> The three numbers, the timeline of every subject and the Monitoring Summary show only the subjects of the region picked.</li>
+      <li><strong>Where a subject belongs.</strong> Each subject is placed in one region: the region of its most recent visit that has a location. All its visits go with it, even when some were recorded from across a boundary, so its gaps and overdue flag stay correct.</li>
+      <li><strong>No region.</strong> Subjects that lie in none of the regions, and subjects whose visits have no location, are listed under <strong>No region</strong>. No subject drops out of the report.</li>
+      <li><strong>The two drop-downs are independent.</strong> The Subject drop-down always lists every subject. If you pick a subject that is not in the region picked, the widgets are empty: pick a subject that the region's timeline shows.</li>
+    </ul>
+    <p><code>monitoring_summary.csv</code> gets a column named after the feature group, giving each subject's region.</p>
+
     <h3>One subject at a time</h3>
     <p>The dashboard has a <strong>Subject</strong> drop-down. Pick a subject and the two widgets below show it. The numbers, the timeline of every subject and the summary stay the same whichever subject is picked.</p>
     <figure>
@@ -163,6 +188,7 @@
     <table>
       <thead><tr><th>Column</th><th>Meaning</th></tr></thead>
       <tbody>
+        <tr><td>Subject</td><td>The subject's name.</td></tr>
         <tr><td>Visit</td><td>The visit's number for this subject within the time range.</td></tr>
         <tr><td>Date</td><td>Date and time of the visit, in the form's timezone.</td></tr>
         <tr><td>Status</td><td>The status recorded. <em>Not recorded</em> when the Status field was left empty.</td></tr>
@@ -177,7 +203,7 @@
 
     <h3>Files</h3>
     <ul>
-      <li><code>monitoring_summary.csv</code>: the Monitoring Summary.</li>
+      <li><code>monitoring_summary.csv</code>: the Monitoring Summary of every subject, whatever the grouping.</li>
       <li><code>visits.csv</code>: every visit of every subject, with the columns of Visit History.</li>
     </ul>
 

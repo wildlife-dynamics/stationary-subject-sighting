@@ -30,7 +30,7 @@ requirements:
     channel: https://repo.prefix.dev/ecoscope-workflows/
 
   - name: ecoscope-workflows-ext-custom
-    version: "0.3.6.*"
+    version: "0.3.7.*"
     channel: https://repo.prefix.dev/ecoscope-workflows-custom/
 
   - name: pydeck
@@ -49,6 +49,36 @@ rjsf-overrides:
       - transformer: EarthRangerEnumResolver
         transformer_kws:
           type: event_type
+          depends_on: properties.er_client_name.properties.data_source.properties.name
+
+    # Group Data: by Subject (on to start with) and/or by the regions of a spatial feature
+    # group. Grouping by time is left out: a subject's history is read as a whole.
+    groupers.properties.groupers.default:
+      - index_name: Subject
+    groupers.properties.groupers.description: >-
+      How the dashboard is split into views. Subject gives a drop-down of subjects for the
+      status chart and the visit table. Spatial adds a drop-down of the regions of a spatial
+      feature group (e.g. conservancies); it narrows the numbers, the timeline of every
+      subject and the summary to one region. Each subject is placed in the region of its most
+      recent visit, and subjects in none of the regions are listed under "No region".
+    groupers.properties.groupers.items.anyOf:
+      - type: object
+        title: Category
+        properties:
+          index_name:
+            title: Category
+            type: string
+            oneOf:
+              - const: Subject
+                title: Subject
+            default: Subject
+        required:
+          - index_name
+      - "$ref": "#/$defs/SpatialGrouper"
+    groupers.properties.groupers.ecoscope:transform:
+      - transformer: EarthRangerEnumResolver
+        transformer_kws:
+          type: spatial_feature_group
           depends_on: properties.er_client_name.properties.data_source.properties.name
 
 task-instance-defaults:
@@ -71,6 +101,45 @@ workflow:
     task: set_time_range
     partial:
       time_format: "%d %b %Y"
+
+  - name: Group Data
+    id: groupers
+    task: set_groupers
+
+  # A spatial grouper names an EarthRanger spatial feature group: fetch its regions so each
+  # subject can be placed in one (nothing happens when no spatial grouper is set).
+  - name: Get Spatial Grouper Feature Groups
+    id: spatial_group_names
+    task: extract_spatial_grouper_feature_group_names
+    partial:
+      groupers: ${{ workflow.groupers.return }}
+
+  - name: Fetch Spatial Feature Groups
+    id: spatial_feature_groups
+    task: get_spatial_features_group
+    partial:
+      client: ${{ workflow.er_client_name.return }}
+    map:
+      argnames: spatial_features_group_name
+      argvalues: ${{ workflow.spatial_group_names.return }}
+
+  - name: Resolve Spatial Groupers
+    id: resolved_groupers
+    task: resolve_spatial_feature_groups_for_spatial_groupers
+    skipif:
+      conditions:
+        - never
+    partial:
+      groupers: ${{ workflow.groupers.return }}
+      spatial_feature_groups: ${{ workflow.spatial_feature_groups.return }}
+
+  # The regions alone: the numbers, the timeline of every subject and the summary follow
+  # these, whatever else the dashboard is grouped by.
+  - name: Region Groupers
+    id: region_groupers
+    task: spatial_groupers_only
+    partial:
+      groupers: ${{ workflow.resolved_groupers.return }}
 
   - name: Get Events
     id: visit_events
@@ -122,7 +191,27 @@ workflow:
       time_range: ${{ workflow.time_range.return }}
       date_format: "%Y-%m-%d %H:%M"
       status_order: ${{ workflow.status_order.return }}
+      # Each subject is placed in one region per spatial grouper.
+      groupers: ${{ workflow.resolved_groupers.return }}
+      no_region_label: No region
 
+  # The visits twice over: by region (one group holding everything when there is no spatial
+  # grouper), and by every grouper, which gives the dashboard's views.
+  - name: Split Visits by Region
+    id: region_visits
+    task: split_groups
+    partial:
+      df: ${{ workflow.visits.return }}
+      groupers: ${{ workflow.region_groupers.return }}
+
+  - name: Split Visits by View
+    id: view_visits
+    task: split_groups
+    partial:
+      df: ${{ workflow.visits.return }}
+      groupers: ${{ workflow.resolved_groupers.return }}
+
+  # One row per subject: for the whole site (the CSV), and for each region (the dashboard).
   - name: Summarize Subjects
     id: summary
     task: summarize_subject_visits
@@ -132,47 +221,106 @@ workflow:
       time_range: ${{ workflow.time_range.return }}
       date_format: "%Y-%m-%d"
 
-  # --- Headline numbers --------------------------------------------------------------------------
+  - name: Summarize Subjects by Region
+    id: region_summary
+    task: summarize_subject_visits
+    partial:
+      settings: ${{ workflow.visit_settings.return }}
+      time_range: ${{ workflow.time_range.return }}
+      date_format: "%Y-%m-%d"
+    mapvalues:
+      argnames: visits
+      argvalues: ${{ workflow.region_visits.return }}
+
+  # --- Headline numbers, per region --------------------------------------------------------------
+  # Each is worked out per region, then given to every view of that region (broadcast_to_views),
+  # so it stays the same whichever subject is picked.
   - name: Count Subjects
     id: subject_count
     task: dataframe_count
-    partial:
-      df: ${{ workflow.summary.return }}
+    mapvalues:
+      argnames: df
+      argvalues: ${{ workflow.region_summary.return }}
 
-  - name: Subjects Widget
-    id: subject_count_widget
+  - name: Subjects in Each View
+    id: subject_count_views
+    task: broadcast_to_views
+    partial:
+      values: ${{ workflow.subject_count.return }}
+      views: ${{ workflow.view_visits.return }}
+
+  - name: Subjects Widgets
+    id: subject_count_widgets
     task: create_single_value_widget_single_view
+    skipif:
+      conditions:
+        - never
     partial:
       title: Subjects Monitored
       decimal_places: 0
-      data: ${{ workflow.subject_count.return }}
+    map:
+      argnames:
+        - view
+        - data
+      argvalues: ${{ workflow.subject_count_views.return }}
+
+  - name: Subjects Widget
+    id: subject_count_widget
+    task: merge_widget_views
+    partial:
+      widgets: ${{ workflow.subject_count_widgets.return }}
 
   - name: Count Visits
     id: visit_count
     task: dataframe_count
-    partial:
-      df: ${{ workflow.visits.return }}
+    mapvalues:
+      argnames: df
+      argvalues: ${{ workflow.region_visits.return }}
 
-  - name: Visits Widget
-    id: visit_count_widget
+  - name: Visits in Each View
+    id: visit_count_views
+    task: broadcast_to_views
+    partial:
+      values: ${{ workflow.visit_count.return }}
+      views: ${{ workflow.view_visits.return }}
+
+  - name: Visits Widgets
+    id: visit_count_widgets
     task: create_single_value_widget_single_view
+    skipif:
+      conditions:
+        - never
     partial:
       title: Visits
       decimal_places: 0
-      data: ${{ workflow.visit_count.return }}
+    map:
+      argnames:
+        - view
+        - data
+      argvalues: ${{ workflow.visit_count_views.return }}
+
+  - name: Visits Widget
+    id: visit_count_widget
+    task: merge_widget_views
+    partial:
+      widgets: ${{ workflow.visit_count_widgets.return }}
 
   # A plain filter, not a SQL query: on Windows the SQL task's library (SQLAlchemy) fails to load
   # from the long folder paths of an installed workflow ("The filename or extension is too long").
+  # An empty selection is a real answer here (nothing overdue), so the count and the tile run on
+  # an empty table.
   - name: Overdue Subjects
     id: overdue_subjects
     task: filter_df
     partial:
-      df: ${{ workflow.summary.return }}
       column_name: Overdue
       op: equal
       value: "Yes"
       reset_index: false
       values: null
+    mapvalues:
+      argnames: df
+      argvalues: ${{ workflow.region_summary.return }}
 
   - name: Count Overdue Subjects
     id: overdue_count
@@ -180,51 +328,93 @@ workflow:
     skipif:
       conditions:
         - any_dependency_skipped
-    partial:
-      df: ${{ workflow.overdue_subjects.return }}
+    mapvalues:
+      argnames: df
+      argvalues: ${{ workflow.overdue_subjects.return }}
 
-  - name: Overdue Widget
-    id: overdue_count_widget
-    task: create_single_value_widget_single_view
+  - name: Overdue in Each View
+    id: overdue_count_views
+    task: broadcast_to_views
     skipif:
       conditions:
         - any_dependency_skipped
     partial:
+      values: ${{ workflow.overdue_count.return }}
+      views: ${{ workflow.view_visits.return }}
+
+  - name: Overdue Widgets
+    id: overdue_count_widgets
+    task: create_single_value_widget_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
       title: Overdue Subjects
       decimal_places: 0
-      data: ${{ workflow.overdue_count.return }}
+    map:
+      argnames:
+        - view
+        - data
+      argvalues: ${{ workflow.overdue_count_views.return }}
 
-  # --- Every subject on one timeline -------------------------------------------------------------
+  - name: Overdue Widget
+    id: overdue_count_widget
+    task: merge_widget_views
+    partial:
+      widgets: ${{ workflow.overdue_count_widgets.return }}
+
+  # --- Every subject of the region on one timeline -----------------------------------------------
   - name: Draw Overview Timeline
     id: overview_timeline
     task: draw_subject_visit_overview
     partial:
-      visits: ${{ workflow.visits.return }}
       settings: ${{ workflow.visit_settings.return }}
       time_range: ${{ workflow.time_range.return }}
+    mapvalues:
+      argnames: visits
+      argvalues: ${{ workflow.region_visits.return }}
 
   - name: Save Overview Timeline
     id: overview_timeline_url
     task: persist_text
     partial:
-      text: ${{ workflow.overview_timeline.return }}
       root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      filename: visit_timeline_all_subjects.html
-      filename_suffix: null
+    mapvalues:
+      argnames: text
+      argvalues: ${{ workflow.overview_timeline.return }}
+
+  - name: Overview Timeline in Each View
+    id: overview_timeline_views
+    task: broadcast_to_views
+    partial:
+      values: ${{ workflow.overview_timeline_url.return }}
+      views: ${{ workflow.view_visits.return }}
+
+  - name: Overview Timeline Widgets
+    id: overview_timeline_widgets
+    task: create_plot_widget_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      title: Visits to Every Subject
+    map:
+      argnames:
+        - view
+        - data
+      argvalues: ${{ workflow.overview_timeline_views.return }}
 
   - name: Overview Timeline Widget
     id: overview_timeline_widget
-    task: create_plot_widget_single_view
+    task: merge_widget_views
     partial:
-      title: Visits to Every Subject
-      data: ${{ workflow.overview_timeline_url.return }}
+      widgets: ${{ workflow.overview_timeline_widgets.return }}
 
-  # --- Monitoring summary, one row per subject ---------------------------------------------------
+  # --- Monitoring summary, one row per subject of the region -------------------------------------
   - name: Draw Monitoring Summary
     id: summary_table
     task: draw_table
     partial:
-      dataframe: ${{ workflow.summary.return }}
       columns:
         - Subject
         - Visits
@@ -243,37 +433,48 @@ workflow:
         enable_filtering: true
         enable_download: true
         hide_header: false
+    mapvalues:
+      argnames: dataframe
+      argvalues: ${{ workflow.region_summary.return }}
 
   - name: Save Monitoring Summary
     id: summary_table_url
     task: persist_text
     partial:
-      text: ${{ workflow.summary_table.return }}
       root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      filename: monitoring_summary.html
-      filename_suffix: null
+    mapvalues:
+      argnames: text
+      argvalues: ${{ workflow.summary_table.return }}
+
+  - name: Monitoring Summary in Each View
+    id: summary_table_views
+    task: broadcast_to_views
+    partial:
+      values: ${{ workflow.summary_table_url.return }}
+      views: ${{ workflow.view_visits.return }}
+
+  - name: Monitoring Summary Widgets
+    id: summary_table_widgets
+    task: create_table_widget_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      title: Monitoring Summary
+    map:
+      argnames:
+        - view
+        - data
+      argvalues: ${{ workflow.summary_table_views.return }}
 
   - name: Monitoring Summary Widget
     id: summary_table_widget
-    task: create_table_widget_single_view
+    task: merge_widget_views
     partial:
-      title: Monitoring Summary
-      data: ${{ workflow.summary_table_url.return }}
+      widgets: ${{ workflow.summary_table_widgets.return }}
 
-  - name: Group by Subject
-    id: groupers
-    task: set_groupers
-    partial:
-      groupers:
-        - index_name: Subject
-
-  - name: Split Visits by Subject
-    id: subject_visits
-    task: split_groups
-    partial:
-      df: ${{ workflow.visits.return }}
-      groupers: ${{ workflow.groupers.return }}
-
+  # --- One view per subject (and region) ----------------------------------------------------------
+  # These two widgets follow every grouper. Grouped by Subject, each shows one subject.
   - name: Draw Subject Timeline
     id: subject_timeline
     task: draw_subject_visit_timeline
@@ -293,7 +494,7 @@ workflow:
       output_type: html
     mapvalues:
       argnames: visits
-      argvalues: ${{ workflow.subject_visits.return }}
+      argvalues: ${{ workflow.view_visits.return }}
 
   - name: Save Subject Timeline
     id: subject_timeline_url
@@ -329,6 +530,7 @@ workflow:
     task: draw_table
     partial:
       columns:
+        - Subject
         - Visit
         - Date
         - Status
@@ -345,7 +547,7 @@ workflow:
         hide_header: false
     mapvalues:
       argnames: dataframe
-      argvalues: ${{ workflow.subject_visits.return }}
+      argvalues: ${{ workflow.view_visits.return }}
 
   - name: Save Visit Table
     id: subject_table_url
@@ -431,5 +633,5 @@ workflow:
         - ${{ workflow.subject_timeline_widget.return }}
         - ${{ workflow.subject_table_widget.return }}
       time_range: ${{ workflow.time_range.return }}
-      groupers: ${{ workflow.groupers.return }}
+      groupers: ${{ workflow.resolved_groupers.return }}
       files: ${{ workflow.csv_files.return }}

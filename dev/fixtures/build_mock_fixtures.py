@@ -15,6 +15,12 @@ comes from an EarthRanger site. The events are built to show each thing the repo
 - two are found late in the year, and one is checked only once;
 - a few checks are in the file twice (a repeated import) and one has no Nest ID.
 
+The nests are spread over the three regions of the platform's stock spatial feature group
+("SpatialGrouperTest": Central, East and West), which a mock run uses for any spatial grouper.
+Two nests lie outside all three and one has no location, so they come under "No region", and
+NEST_15's last check was recorded across the boundary, in Central, so the whole nest moves
+there.
+
 Run it from the repo root, in the compiled workflow's environment:
 
     pixi run --manifest-path ecoscope-workflows-stationary-subject-sighting-workflow/pixi.toml \\
@@ -46,6 +52,28 @@ YEAR_START = datetime(2025, 1, 6, tzinfo=timezone.utc)
 YEAR_END = datetime(2025, 12, 31, tzinfo=timezone.utc)
 
 OBSERVERS = ["Amina Odera", "Baraka Mwangi", "Chidi Lesan", "Dalila Kipto"]
+
+# A point well inside each region of the stock "SpatialGrouperTest" feature group, and one north
+# of all of them. Nests are placed within a quarter of a degree of these.
+CENTRAL = (36.63, -2.41)
+EAST = (34.61, -2.39)
+WEST = (39.13, -2.40)
+OUTSIDE = (36.60, 0.60)
+
+
+def _home(n: int) -> tuple[float, float] | None:
+    """Where nest `n` is: 1-9 Central, 10-15 East, 16-21 West, 22-23 outside, 24 nowhere."""
+    if n <= 9:
+        return CENTRAL
+    if n <= 15:
+        return EAST
+    if n <= 21:
+        return WEST
+    if n <= 23:
+        return OUTSIDE
+    return None
+
+
 METHODS = ["Vehicle", "On foot", "Telescope"]
 
 # A nest's season, as (status, number of checks spent in it). The statuses are choices of the
@@ -116,11 +144,21 @@ def build() -> gpd.GeoDataFrame:
         )
         statuses = _statuses(season)
         observer = rng.choice(OBSERVERS)
-        point = Point(
-            round(36.2 + rng.uniform(-0.25, 0.25), 5),
-            round(-1.6 + rng.uniform(-0.2, 0.2), 5),
+        dx, dy = rng.uniform(-0.25, 0.25), rng.uniform(-0.2, 0.2)
+        home = _home(n)
+        point = (
+            None
+            if home is None
+            else Point(round(home[0] + dx, 5), round(home[1] + dy, 5))
         )
-        for i, when in enumerate(_visit_times(rng, kind)):
+        times = _visit_times(rng, kind)
+        for i, when in enumerate(times):
+            where = point
+            if nest == "NEST_15" and i == len(times) - 1:
+                # The last check was recorded from across the boundary.
+                where = Point(
+                    round(CENTRAL[0] - 0.9 + dx, 5), round(CENTRAL[1] + dy, 5)
+                )
             serial += 1
             rows.append(
                 {
@@ -140,7 +178,7 @@ def build() -> gpd.GeoDataFrame:
                         "Check Method": rng.choice(METHODS),
                         "Comments": None,
                     },
-                    "geometry": point,
+                    "geometry": where,
                 }
             )
 
@@ -169,7 +207,7 @@ def build() -> gpd.GeoDataFrame:
                 "Check Method": "On foot",
                 "Comments": None,
             },
-            "geometry": Point(36.2, -1.6),
+            "geometry": Point(*CENTRAL),
         }
     )
     rows.sort(key=lambda r: (r["time"], r["serial_number"]))

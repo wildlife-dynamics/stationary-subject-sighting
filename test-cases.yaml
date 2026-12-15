@@ -1,10 +1,12 @@
 # Test cases for dev/pytest-cli.sh.
 #
-# - base, default-interval: mock cases on made-up Nest Check events (dev/mock-io, built by
-#   dev/fixtures/build_mock_fixtures.py). They need no EarthRanger connection; CI runs them
-#   (dev/pytest-cli.sh --all --mock-only).
-# - wildlife-dynamics: a live run against the Wildlife Dynamics test instance. It needs that
-#   connection's settings in the environment, so CI skips it; run it locally before a release.
+# - base, default-interval, by-region, region-only, no-grouping: mock cases on made-up Nest Check
+#   events (dev/mock-io, built by dev/fixtures/build_mock_fixtures.py). They need no EarthRanger
+#   connection; CI runs them (dev/pytest-cli.sh --all --mock-only). In a mock run any spatial
+#   grouper gets the platform's stock regions, whose feature group is "SpatialGrouperTest".
+# - wildlife-dynamics, wildlife-dynamics-regions: live runs against the Wildlife Dynamics test
+#   instance. They need that connection's settings in the environment, so CI skips them; run
+#   them locally before a release.
 
 wildlife-dynamics:
   name: Wildlife Dynamics nest checks
@@ -29,6 +31,40 @@ wildlife-dynamics:
         tzCode: Africa/Nairobi
         name: (UTC+03:00) Nairobi
         utc: "+03:00"
+    groupers:
+      groupers:
+        - index_name: Subject
+    visit_events:
+      event_types:
+        - nest_check
+    visit_settings:
+      required_interval_days: 60
+
+wildlife-dynamics-regions:
+  name: Wildlife Dynamics nest checks, by region
+  description: >-
+    The wildlife-dynamics case grouped by the "ROIs" spatial feature group and by Subject. Every
+    nest lies in the one region "Mara-Serengeti ROI", so its numbers equal the ungrouped ones.
+  mock_io: false
+  params:
+    workflow_details:
+      name: Nest Monitoring
+      description: Nest checks from April 2023 to February 2024.
+    er_client_name:
+      data_source:
+        name: Wildlife Dynamics
+    time_range:
+      since: "2023-04-01T00:00:00"
+      until: "2024-02-29T23:59:59"
+      timezone:
+        label: Africa/Nairobi (UTC+03:00)
+        tzCode: Africa/Nairobi
+        name: (UTC+03:00) Nairobi
+        utc: "+03:00"
+    groupers:
+      groupers:
+        - spatial_index_name: ROIs
+        - index_name: Subject
     visit_events:
       event_types:
         - nest_check
@@ -42,7 +78,8 @@ base:
   name: Base case
   description: >-
     A year of made-up nest checks: 24 nests, 209 visits after merging six repeated imports and
-    leaving out a check with no Nest ID, visits due every 60 days.
+    leaving out a check with no Nest ID, visits due every 60 days. Grouped by Subject, as the
+    form starts.
   mock_io: true
   params:
     workflow_details:
@@ -59,6 +96,9 @@ base:
         tzCode: Africa/Nairobi
         name: (UTC+03:00) Nairobi
         utc: "+03:00"
+    groupers:
+      groupers:
+        - index_name: Subject
     visit_events:
       event_types:
         - nest_check
@@ -86,8 +126,102 @@ default-interval:
         tzCode: Africa/Nairobi
         name: (UTC+03:00) Nairobi
         utc: "+03:00"
+    groupers:
+      groupers:
+        - index_name: Subject
     visit_events:
       event_types:
         - nest_check
     visit_settings:
       required_interval_days: 30
+
+by-region:
+  name: By region and subject
+  description: >-
+    Grouped by the stock regions and by Subject: a region drop-down narrows the numbers, the
+    timeline and the summary; the Subject drop-down picks the nest. Nests are spread over
+    Central, East and West; two lie outside every region and one has no location, so they are
+    under "No region"; NEST_15's last check was in Central, so the whole nest is there.
+  mock_io: true
+  params:
+    workflow_details:
+      name: Nest Monitoring
+      description: Made-up nest checks, January to December 2025.
+    er_client_name:
+      data_source:
+        name: example_earthranger
+    time_range:
+      since: "2025-01-01T00:00:00"
+      until: "2025-12-31T23:59:59"
+      timezone:
+        label: Africa/Nairobi (UTC+03:00)
+        tzCode: Africa/Nairobi
+        name: (UTC+03:00) Nairobi
+        utc: "+03:00"
+    groupers:
+      groupers:
+        - spatial_index_name: SpatialGrouperTest
+        - index_name: Subject
+    visit_events:
+      event_types:
+        - nest_check
+    visit_settings:
+      required_interval_days: 60
+
+region-only:
+  name: By region only
+  description: >-
+    Grouped by the stock regions alone: every widget shows a region, with all its nests in the
+    status chart and the visit table.
+  mock_io: true
+  params:
+    workflow_details:
+      name: Nest Monitoring
+      description: Made-up nest checks, January to December 2025.
+    er_client_name:
+      data_source:
+        name: example_earthranger
+    time_range:
+      since: "2025-01-01T00:00:00"
+      until: "2025-12-31T23:59:59"
+      timezone:
+        label: Africa/Nairobi (UTC+03:00)
+        tzCode: Africa/Nairobi
+        name: (UTC+03:00) Nairobi
+        utc: "+03:00"
+    groupers:
+      groupers:
+        - spatial_index_name: SpatialGrouperTest
+    visit_events:
+      event_types:
+        - nest_check
+    visit_settings:
+      required_interval_days: 60
+
+no-grouping:
+  name: No grouping
+  description: >-
+    Group Data left empty: one view holding every nest.
+  mock_io: true
+  params:
+    workflow_details:
+      name: Nest Monitoring
+      description: Made-up nest checks, January to December 2025.
+    er_client_name:
+      data_source:
+        name: example_earthranger
+    time_range:
+      since: "2025-01-01T00:00:00"
+      until: "2025-12-31T23:59:59"
+      timezone:
+        label: Africa/Nairobi (UTC+03:00)
+        tzCode: Africa/Nairobi
+        name: (UTC+03:00) Nairobi
+        utc: "+03:00"
+    groupers:
+      groupers: []
+    visit_events:
+      event_types:
+        - nest_check
+    visit_settings:
+      required_interval_days: 60

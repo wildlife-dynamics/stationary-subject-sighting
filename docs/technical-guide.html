@@ -25,56 +25,65 @@
     <p class="lede">What each step of <code>spec.yaml</code> does and with which settings, how visits, gaps, overdue subjects and status colours are worked out, and how to recompile and test.</p>
 
     <h2>Pipeline</h2>
-    <pre><code>visit events (get_events) ──→ label event details ──┐
-        │                                           ↓
-        └──→ status order (the form's choices) ──→ prepare visits (one row per visit)
-                                                    │
-        ┌──────────────────────┬────────────────────┼───────────────────────────┐
-        ↓                      ↓                    ↓                           ↓
-  summarize subjects     count visits       overview timeline          split by subject
-        │                                                                       │
-        ├─→ count subjects, count overdue                        ┌──────────────┴─────────────┐
-        ├─→ monitoring summary table                             ↓                            ↓
-        └─→ monitoring_summary.csv                    status timeline per subject   visit table per subject
+    <pre><code>groupers (form) → resolve spatial groupers ─┬→ all groupers
+                                            └→ region groupers (the spatial ones alone)
 
-  3 number tiles + overview + summary + the two per-subject widgets ──→ gather_dashboard</code></pre>
-    <p>The only grouper is <strong>Subject</strong>, fixed in the spec, so the dashboard's drop-down lists the subjects. The three tiles, the overview and the summary have no view of their own and show the same in every view.</p>
-    <p>The task defaults skip a step when its input is an empty table or a step it depends on was skipped (<code>any_is_empty_df</code>, <code>any_dependency_skipped</code>). Three kinds of step differ: the overdue count and its tile run on an empty table, because no overdue subjects is a real answer (0); and the per-subject widget steps never skip.</p>
+visit events → label event details ─┐
+        └→ status order ────────────┴→ prepare visits (one row per visit, a region per subject)
+                                                    │
+              ┌─────────────────────────────────────┴──────────────────────────────┐
+   split by region groupers                                             split by all groupers
+   (one group when there are none)                                      (the dashboard's views)
+              │                                                                    │
+   per region: summary, 3 counts,                                       per view: status timeline,
+   timeline of every subject, summary table                             visit table
+              │                                                                    │
+   broadcast to every view of the region ────────→ gather_dashboard ←──────────────┘</code></pre>
+    <p>The dashboard's views come from the form's <strong>Group Data</strong>: Subject (on to start with), a spatial feature group, both, or nothing. The widgets fall into two kinds:</p>
+    <ul>
+      <li><strong>Region-level</strong>: the three number tiles, <em>Visits to Every Subject</em> and <em>Monitoring Summary</em>. They follow the spatial groupers only. With no spatial grouper they are worked out once for the whole site.</li>
+      <li><strong>View-level</strong>: <em>Status at Each Visit</em> and <em>Visit History</em>. They follow every grouper, so with Subject on each shows one subject.</li>
+    </ul>
+    <p>A dashboard's grouped widgets must all have the same view keys, so each region-level result is repeated under every view of its region by <code>broadcast_to_views</code>. That is why the region drop-down changes the region-level widgets and the Subject drop-down does not.</p>
+    <p>The task defaults skip a step when its input is an empty table or a step it depends on was skipped (<code>any_is_empty_df</code>, <code>any_dependency_skipped</code>). The overdue count and its tile run on an empty table, because no overdue subjects is a real answer (0); and the widget steps never skip.</p>
 
     <h2>Steps</h2>
-    <p>In spec order. <strong>Fixed</strong> settings are set in <code>spec.yaml</code>; anything marked Form is on the run form.</p>
+    <p>In spec order. <strong>Fixed</strong> settings are set in <code>spec.yaml</code>; anything marked Form is on the run form. "Per region" and "per view" steps run once for each group (<code>mapvalues</code>).</p>
     <table>
       <thead><tr><th>#</th><th>Step (id)</th><th>Task</th><th>Fixed settings / notes</th></tr></thead>
       <tbody>
         <tr><td>1</td><td>Workflow Details (<code>workflow_details</code>)</td><td><code>set_workflow_details</code></td><td>Form: name, description.</td></tr>
         <tr><td>2</td><td>Data Source (<code>er_client_name</code>)</td><td><code>set_er_connection</code></td><td>Form: data source.</td></tr>
         <tr><td>3</td><td>Time Range (<code>time_range</code>)</td><td><code>set_time_range</code></td><td><code>time_format: "%d %b %Y"</code>. Form: since, until, timezone.</td></tr>
-        <tr><td>4</td><td>Get Events (<code>visit_events</code>)</td><td><code>get_events</code></td><td>Form: Visit Event Type (see <a href="#overrides">form overrides</a>). Fixed: all event states, <code>include_details: true</code>, <code>include_null_geometry: true</code>, <code>force_point_geometry: true</code>, no updates or related events, <code>raise_on_empty: true</code>.</td></tr>
-        <tr><td>5</td><td>Visit Settings (<code>visit_settings</code>)</td><td><code>set_subject_visit_settings</code></td><td>Fixed: <code>subject_field: Nest ID</code>, <code>status_field: Status</code>, <code>notes_field: null</code>. Form: Required Interval (days), default 30. See <a href="#fields">fields</a>.</td></tr>
-        <tr><td>6</td><td>Label Event Details (<code>labelled_events</code>)</td><td><code>process_events_details</code></td><td><code>map_to_titles: true</code>, <code>ordered: true</code>. Field keys and choice codes become the titles EarthRanger shows.</td></tr>
-        <tr><td>7</td><td>Get Status Order (<code>status_order</code>)</td><td><code>get_visit_status_order</code></td><td>The Status field's choices, in the form's order. See <a href="#colours">status colours</a>.</td></tr>
-        <tr><td>8</td><td>Prepare Visits (<code>visits</code>)</td><td><code>prepare_subject_visits</code></td><td><code>date_format: "%Y-%m-%d %H:%M"</code>. One row per visit. See <a href="#visits">visits</a>.</td></tr>
-        <tr><td>9</td><td>Summarize Subjects (<code>summary</code>)</td><td><code>summarize_subject_visits</code></td><td><code>date_format: "%Y-%m-%d"</code>. One row per subject. See <a href="#summary">summary</a>.</td></tr>
-        <tr><td>10–11</td><td>Count Subjects, Subjects Widget</td><td><code>dataframe_count</code>, <code>create_single_value_widget_single_view</code></td><td>Rows of the summary. Title <em>Subjects Monitored</em>.</td></tr>
-        <tr><td>12–13</td><td>Count Visits, Visits Widget</td><td>as above</td><td>Rows of the visits table. Title <em>Visits</em>.</td></tr>
-        <tr><td>14</td><td>Overdue Subjects (<code>overdue_subjects</code>)</td><td><code>filter_df</code></td><td>The summary's rows where <code>Overdue</code> equals <code>Yes</code>. A plain filter rather than a SQL query: see <a href="#windows">Windows path lengths</a>.</td></tr>
-        <tr><td>15–16</td><td>Count Overdue Subjects, Overdue Widget</td><td><code>dataframe_count</code>, <code>create_single_value_widget_single_view</code></td><td>Title <em>Overdue Subjects</em>. Skipped only when a dependency was skipped, so an empty selection gives 0.</td></tr>
-        <tr><td>17–19</td><td>Draw, Save and widget: Overview Timeline</td><td><code>draw_subject_visit_overview</code>, <code>persist_text</code>, <code>create_plot_widget_single_view</code></td><td><code>visit_timeline_all_subjects.html</code>. Title <em>Visits to Every Subject</em>. See <a href="#overview">overview page</a>.</td></tr>
-        <tr><td>20–22</td><td>Draw, Save and widget: Monitoring Summary</td><td><code>draw_table</code>, <code>persist_text</code>, <code>create_table_widget_single_view</code></td><td>The twelve summary columns; sorting, filtering and download on. <code>monitoring_summary.html</code>.</td></tr>
-        <tr><td>23</td><td>Group by Subject (<code>groupers</code>)</td><td><code>set_groupers</code></td><td>Fixed: <code>index_name: Subject</code>. Not on the form.</td></tr>
-        <tr><td>24</td><td>Split Visits by Subject (<code>subject_visits</code>)</td><td><code>split_groups</code></td><td>One table of visits per subject.</td></tr>
-        <tr><td>25–28</td><td>Subject Timeline: draw, save, views, merge</td><td><code>draw_subject_visit_timeline</code>, <code>persist_text</code>, <code>create_plot_widget_single_view</code>, <code>merge_widget_views</code></td><td><code>lanes: Status</code>, <code>lane_height: 40</code>, <code>status_row_order: [Inactive, In progress, Success, Post fledging]</code>, HTML output. Title <em>Status at Each Visit</em>. See <a href="#colours">status colours and rows</a>.</td></tr>
-        <tr><td>29–32</td><td>Visit Table: draw, save, views, merge</td><td><code>draw_table</code>, <code>persist_text</code>, <code>create_table_widget_single_view</code>, <code>merge_widget_views</code></td><td>Nine columns, Visit to Serial Number; sorting and download on, filtering off. Title <em>Visit History</em>.</td></tr>
-        <tr><td>33–35</td><td>Save Visits CSV, Save Monitoring Summary CSV, CSV Files</td><td><code>persist_df</code>, <code>create_files_single_view</code></td><td><code>visits.csv</code> (ten columns, Subject to Serial Number) and <code>monitoring_summary.csv</code> (every column), both sanitised.</td></tr>
-        <tr><td>36</td><td>Create Dashboard (<code>dashboard</code>)</td><td><code>gather_dashboard</code></td><td>Seven widgets, the Subject grouper and the two CSV files.</td></tr>
+        <tr><td>4</td><td>Group Data (<code>groupers</code>)</td><td><code>set_groupers</code></td><td>Form: Category → Subject and/or Spatial → a feature group (see <a href="#overrides">form overrides</a>).</td></tr>
+        <tr><td>5–7</td><td>Get Spatial Grouper Feature Groups, Fetch Spatial Feature Groups, Resolve Spatial Groupers (<code>resolved_groupers</code>)</td><td><code>extract_spatial_grouper_feature_group_names</code>, <code>get_spatial_features_group</code>, <code>resolve_spatial_feature_groups_for_spatial_groupers</code></td><td>Fetches the polygons of each spatial grouper's feature group. Nothing happens without a spatial grouper.</td></tr>
+        <tr><td>8</td><td>Region Groupers (<code>region_groupers</code>)</td><td><code>spatial_groupers_only</code></td><td>The spatial groupers alone, or the all-in-one grouper when there are none.</td></tr>
+        <tr><td>9</td><td>Get Events (<code>visit_events</code>)</td><td><code>get_events</code></td><td>Form: Visit Event Type. Fixed: all event states, <code>include_details: true</code>, <code>include_null_geometry: true</code>, <code>force_point_geometry: true</code>, no updates or related events, <code>raise_on_empty: true</code>.</td></tr>
+        <tr><td>10</td><td>Visit Settings (<code>visit_settings</code>)</td><td><code>set_subject_visit_settings</code></td><td>Fixed: <code>subject_field: Nest ID</code>, <code>status_field: Status</code>, <code>notes_field: null</code>. Form: Required Interval (days), default 30. See <a href="#fields">fields</a>.</td></tr>
+        <tr><td>11</td><td>Label Event Details (<code>labelled_events</code>)</td><td><code>process_events_details</code></td><td><code>map_to_titles: true</code>, <code>ordered: true</code>. Field keys and choice codes become the titles EarthRanger shows.</td></tr>
+        <tr><td>12</td><td>Get Status Order (<code>status_order</code>)</td><td><code>get_visit_status_order</code></td><td>The Status field's choices, in the form's order. See <a href="#colours">status colours and rows</a>.</td></tr>
+        <tr><td>13</td><td>Prepare Visits (<code>visits</code>)</td><td><code>prepare_subject_visits</code></td><td><code>date_format: "%Y-%m-%d %H:%M"</code>, <code>groupers</code> from step 7, <code>no_region_label: No region</code>. One row per visit, a region per subject. See <a href="#visits">visits</a> and <a href="#regions">regions</a>.</td></tr>
+        <tr><td>14–15</td><td>Split Visits by Region (<code>region_visits</code>), Split Visits by View (<code>view_visits</code>)</td><td><code>split_groups</code></td><td>By the region groupers, and by all the groupers.</td></tr>
+        <tr><td>16</td><td>Summarize Subjects (<code>summary</code>)</td><td><code>summarize_subject_visits</code></td><td>The whole site, for <code>monitoring_summary.csv</code>. <code>date_format: "%Y-%m-%d"</code>. See <a href="#summary">summary</a>.</td></tr>
+        <tr><td>17</td><td>Summarize Subjects by Region (<code>region_summary</code>)</td><td><code>summarize_subject_visits</code></td><td>Per region, for the dashboard.</td></tr>
+        <tr><td>18–21</td><td>Subjects: count, in each view, widgets, widget</td><td><code>dataframe_count</code>, <code>broadcast_to_views</code>, <code>create_single_value_widget_single_view</code>, <code>merge_widget_views</code></td><td>Rows of each region's summary. Title <em>Subjects Monitored</em>.</td></tr>
+        <tr><td>22–25</td><td>Visits: count, in each view, widgets, widget</td><td>as above</td><td>Rows of each region's visits. Title <em>Visits</em>.</td></tr>
+        <tr><td>26</td><td>Overdue Subjects (<code>overdue_subjects</code>)</td><td><code>filter_df</code></td><td>Per region: the summary's rows where <code>Overdue</code> equals <code>Yes</code>. A plain filter rather than a SQL query: see <a href="#windows">Windows path lengths</a>.</td></tr>
+        <tr><td>27–30</td><td>Overdue: count, in each view, widgets, widget</td><td><code>dataframe_count</code>, <code>broadcast_to_views</code>, <code>create_single_value_widget_single_view</code>, <code>merge_widget_views</code></td><td>Title <em>Overdue Subjects</em>. The count is skipped only when a dependency was skipped, so an empty selection gives 0.</td></tr>
+        <tr><td>31–35</td><td>Overview Timeline: draw, save, in each view, widgets, widget</td><td><code>draw_subject_visit_overview</code>, <code>persist_text</code>, <code>broadcast_to_views</code>, <code>create_plot_widget_single_view</code>, <code>merge_widget_views</code></td><td>One page per region. Title <em>Visits to Every Subject</em>. See <a href="#overview">overview page</a>.</td></tr>
+        <tr><td>36–40</td><td>Monitoring Summary: draw, save, in each view, widgets, widget</td><td><code>draw_table</code>, <code>persist_text</code>, <code>broadcast_to_views</code>, <code>create_table_widget_single_view</code>, <code>merge_widget_views</code></td><td>One table per region: the twelve summary columns; sorting, filtering and download on.</td></tr>
+        <tr><td>41–44</td><td>Subject Timeline: draw, save, views, merge</td><td><code>draw_subject_visit_timeline</code>, <code>persist_text</code>, <code>create_plot_widget_single_view</code>, <code>merge_widget_views</code></td><td>Per view. <code>lanes: Status</code>, <code>lane_height: 40</code>, <code>status_row_order: [Inactive, In progress, Success, Post fledging]</code>, HTML output. Title <em>Status at Each Visit</em>. See <a href="#colours">status colours and rows</a>.</td></tr>
+        <tr><td>45–48</td><td>Visit Table: draw, save, views, merge</td><td><code>draw_table</code>, <code>persist_text</code>, <code>create_table_widget_single_view</code>, <code>merge_widget_views</code></td><td>Per view. Ten columns, Subject to Serial Number; sorting and download on, filtering off. Title <em>Visit History</em>.</td></tr>
+        <tr><td>49–51</td><td>Save Visits CSV, Save Monitoring Summary CSV, CSV Files</td><td><code>persist_df</code>, <code>create_files_single_view</code></td><td><code>visits.csv</code> (ten columns, Subject to Serial Number) and <code>monitoring_summary.csv</code> (every column, with the region when grouped by one), both sanitised, both for the whole site.</td></tr>
+        <tr><td>52</td><td>Create Dashboard (<code>dashboard</code>)</td><td><code>gather_dashboard</code></td><td>Seven widgets, the groupers from step 7 and the two CSV files.</td></tr>
       </tbody>
     </table>
 
     <h2 id="fields">Which form fields are read</h2>
-    <p>The subject comes from the event's <strong>Nest ID</strong> field and the status from its <strong>Status</strong> field. Both names are fixed in step 5; no notes field is read. To use the workflow on an event type whose fields have other titles, change <code>subject_field</code> and <code>status_field</code> there, or remove them from <code>partial</code> to put them back on the form, then recompile.</p>
+    <p>The subject comes from the event's <strong>Nest ID</strong> field and the status from its <strong>Status</strong> field. Both names are fixed in step 10; no notes field is read. To use the workflow on an event type whose fields have other titles, change <code>subject_field</code> and <code>status_field</code> there, or remove them from <code>partial</code> to put them back on the form, then recompile.</p>
     <p>A field is matched by the title EarthRanger shows or by its key, ignoring case, extra spaces and underscores. A field that was removed from the event form keeps its raw key in old events (e.g. <code>nest_check_comments</code>); it still matches by that key without the event type's prefix. When no event has the field, the step stops with an error that lists the fields the events do have.</p>
 
-    <h2 id="visits">Visits (step 8)</h2>
+    <h2 id="visits">Visits (step 13)</h2>
     <ul>
       <li><strong>One row per visit.</strong> Events with no value in the subject field are left out and counted in the log.</li>
       <li><strong>Repeated imports.</strong> Events for the same subject at the same time count as one visit. The one created last is kept.</li>
@@ -84,7 +93,18 @@
       <li><strong>Status</strong> is <em>Not recorded</em> when the field is empty.</li>
     </ul>
 
-    <h2 id="summary">Summary (step 9)</h2>
+    <h2 id="regions">Regions (step 13)</h2>
+    <p>With a spatial grouper, <code>prepare_subject_visits</code> places <strong>each subject in one region</strong>, rather than each visit, and keeps the subjects that fall outside:</p>
+    <ul>
+      <li>A subject goes to the region that holds its <strong>most recent visit with a location</strong>. All its visits go with it. A subject whose visits were recorded from either side of a boundary is therefore not split in two, which would give each half false gaps.</li>
+      <li>A subject in none of the regions, or with no located visit, gets <strong>No region</strong> (<code>no_region_label</code>). No visit is dropped.</li>
+      <li>Where regions overlap, the first by name is taken. A region with no name goes by its id.</li>
+      <li>The region is a column named as the platform names the grouper's index, <code>SpatialGrouper_&lt;feature group&gt;</code>, which is what <code>split_groups</code> groups by. The summary carries it as a column named after the feature group.</li>
+    </ul>
+    <p class="note">The platform's own <code>add_spatial_index</code> is not used: it places each record by its own location and drops the records outside every region.</p>
+    <p>The view keys pair a region with a subject, and the dashboard lists each drop-down's values on their own. Picking a subject outside the region picked is a view that does not exist, so the dashboard shows its widgets empty.</p>
+
+    <h2 id="summary">Summary (steps 16–17)</h2>
     <p>The <strong>report date</strong> is now, or the end of the time range if that is earlier. A time range that ends in the past is read as "as things stood then", because later visits were not fetched; the charts label the date <em>End of period</em> instead of <em>Today</em>.</p>
     <ul>
       <li><strong>Days Since Last Visit</strong>: whole days from the last visit to the report date.</li>
@@ -97,7 +117,7 @@
     <p>Only visits inside the time range are read. A subject's last visit before the range is not known to the run, so its first gap is not checked against the interval.</p>
 
     <h2 id="colours">Status colours, shapes and rows</h2>
-    <p>Step 7 reads the schema of each event type in the events and takes the Status field's choices in the order the form lists them. Step 8 gives each status a colour and a marker shape by its place in that list, so a status looks the same in every run, whichever statuses a run happens to contain.</p>
+    <p>Step 12 reads the schema of each event type in the events and takes the Status field's choices in the order the form lists them. Step 13 gives each status a colour and a marker shape by its place in that list, so a status looks the same in every run, whichever statuses a run happens to contain.</p>
     <ul>
       <li>Statuses not in the list (an old choice, free text) follow it in natural order.</li>
       <li>There are seven colours and twelve shapes. Colours start over at the eighth status, so a status is told apart by its colour and shape together.</li>
@@ -105,21 +125,23 @@
       <li>Red is not one of the status colours. It is kept for gaps over the interval and overdue subjects.</li>
       <li>If a schema can't be read, or the Status field is free text, the run does not fail: the statuses take their places in natural order instead.</li>
     </ul>
-    <p><strong>Rows of the status chart.</strong> In <em>Status at Each Visit</em> the rows would follow the same list, first at the top. <code>status_row_order</code> in step 25 sets them instead, named from the bottom row up: Inactive, In progress, Success, Post fledging. Statuses not named keep their usual order above those. It moves only the rows; colours, shapes and the legend are unchanged. To change the order, edit the list in <code>spec.yaml</code> and recompile. Names are matched ignoring case and extra spaces.</p>
+    <p><strong>Rows of the status chart.</strong> In <em>Status at Each Visit</em> the rows would follow the same list, first at the top. <code>status_row_order</code> in step 41 sets them instead, named from the bottom row up: Inactive, In progress, Success, Post fledging. Statuses not named keep their usual order above those. It moves only the rows; colours, shapes and the legend are unchanged. To change the order, edit the list in <code>spec.yaml</code> and recompile. Names are matched ignoring case and extra spaces.</p>
     <p class="note"><code>get_visit_status_order</code> reads schemas with two private helpers of ecoscope's <code>process_events_details</code>, so the labels match the ones in the events. Check this step first after an ecoscope-platform upgrade.</p>
 
-    <h2 id="overview">The overview page (step 17)</h2>
+    <h2 id="overview">The overview page (step 31)</h2>
     <p><code>draw_subject_visit_overview</code> returns one self-contained HTML page, with no CDN, so it works offline. The page holds its data by column (subject names, visit times as seconds after a start time, status indexes) and draws only the lanes on screen, which keeps it small and smooth for thousands of visits. Its Download CSV button writes the visits of the subjects shown; text that starts like a spreadsheet formula is saved as plain text.</p>
 
     <h2 id="overrides">Run form overrides (<code>rjsf-overrides</code>)</h2>
-    <p>The overrides are all on <code>visit_events.properties.event_types</code>: the title becomes <em>Visit Event Type</em>, the description is replaced, at least one item is required, and the field becomes a list filled by <code>EarthRangerEnumResolver</code> (<code>type: event_type</code>, depending on the chosen data source). The Required Interval field takes its title, description and limits (1 to 3650) from the task.</p>
+    <p><strong>Visit Event Type</strong> (<code>visit_events.properties.event_types</code>): the title and description are replaced, at least one item is required, and the field becomes a list filled by <code>EarthRangerEnumResolver</code> (<code>type: event_type</code>, depending on the chosen data source).</p>
+    <p><strong>Group Data</strong> (<code>groupers.properties.groupers</code>): the default is one Category entry, Subject. The kinds of entry are cut down to two (<code>items.anyOf</code>): Category, whose only choice is Subject, and Spatial. Grouping by time is left out, because a subject's history is read as a whole. The Spatial entry's feature group is filled by <code>EarthRangerEnumResolver</code> (<code>type: spatial_feature_group</code>). These overrides shape the form only: a run started without the form (a test case, the command line) must pass <code>groupers</code> itself, and gets one all-in-one view when it does not.</p>
+    <p>The Required Interval field takes its title, description and limits (1 to 3650) from the task.</p>
 
     <h2>Task packages</h2>
     <table>
       <thead><tr><th>Package</th><th>Version</th><th>Tasks used</th></tr></thead>
       <tbody>
-        <tr><td><code>ecoscope-platform</code></td><td>==2.43.2</td><td><code>set_workflow_details</code>, <code>set_er_connection</code>, <code>set_time_range</code>, <code>get_events</code>, <code>process_events_details</code>, <code>dataframe_count</code>, <code>filter_df</code>, <code>set_groupers</code>, <code>split_groups</code>, <code>draw_table</code>, <code>persist_text</code>, <code>persist_df</code>, the widget tasks, <code>create_files_single_view</code>, <code>gather_dashboard</code></td></tr>
-        <tr><td><code>ecoscope-workflows-ext-custom</code></td><td>0.3.6.*</td><td><code>set_subject_visit_settings</code>, <code>get_visit_status_order</code>, <code>prepare_subject_visits</code>, <code>summarize_subject_visits</code>, <code>draw_subject_visit_overview</code>, <code>draw_subject_visit_timeline</code></td></tr>
+        <tr><td><code>ecoscope-platform</code></td><td>==2.43.2</td><td><code>set_workflow_details</code>, <code>set_er_connection</code>, <code>set_time_range</code>, <code>get_events</code>, <code>process_events_details</code>, <code>dataframe_count</code>, <code>filter_df</code>, <code>set_groupers</code>, the three spatial grouper tasks, <code>split_groups</code>, <code>draw_table</code>, <code>persist_text</code>, <code>persist_df</code>, the widget tasks, <code>create_files_single_view</code>, <code>gather_dashboard</code></td></tr>
+        <tr><td><code>ecoscope-workflows-ext-custom</code></td><td>0.3.7.*</td><td><code>set_subject_visit_settings</code>, <code>get_visit_status_order</code>, <code>prepare_subject_visits</code>, <code>summarize_subject_visits</code>, <code>spatial_groupers_only</code>, <code>broadcast_to_views</code>, <code>draw_subject_visit_overview</code>, <code>draw_subject_visit_timeline</code></td></tr>
         <tr><td><code>pydeck</code></td><td>0.9.2 (conda-forge)</td><td>None directly. ext-custom requires this exact version, and the pin lets the solver take it from conda-forge.</td></tr>
       </tbody>
     </table>
@@ -135,7 +157,7 @@
 
     <h2>Metadata, thumbnail and layout</h2>
     <p>The <code>metadata</code> block in <code>spec.yaml</code> (name, description, maintainer, licence, keywords) is what the template catalogue shows. The thumbnail is <code>resources/thumbnail.png</code> (2560×1440, well under the 5 MB limit).</p>
-    <p>The thumbnail and every picture in these guides use <strong>synthetic data</strong>: 24 made-up nests checked through 2025 by four made-up observers, built by <code>dev/fixtures/build_mock_fixtures.py</code>. They are the outputs of the <code>base</code> test case, screenshotted in headless Chrome. Don't replace them with real subjects' data.</p>
+    <p>The thumbnail and every picture in these guides use <strong>synthetic data</strong>: 24 made-up nests checked through 2025 by four made-up observers, built by <code>dev/fixtures/build_mock_fixtures.py</code> and spread over the platform's three stock regions (Central, East, West). They are the outputs of the <code>base</code> test case, screenshotted in headless Chrome. Don't replace them with real subjects' data.</p>
     <p><code>layout.json</code> places the seven dashboard widgets: the three number tiles in one row at the top, then the overview, the summary, the subject's status timeline and its visit table, each full width.</p>
 
     <h2>Recompiling</h2>
@@ -149,14 +171,18 @@
     <table>
       <thead><tr><th>Case</th><th>Data</th></tr></thead>
       <tbody>
-        <tr><td><code>base</code></td><td>Synthetic: 24 nests, 209 visits after six repeated imports are merged and one check with no Nest ID is left out, a 60-day interval. No connection needed.</td></tr>
+        <tr><td><code>base</code></td><td>Synthetic: 24 nests, 209 visits after six repeated imports are merged and one check with no Nest ID is left out, a 60-day interval, grouped by Subject. No connection needed.</td></tr>
         <tr><td><code>default-interval</code></td><td>The same events with the default 30-day interval and no description, so most gaps are flagged.</td></tr>
+        <tr><td><code>by-region</code></td><td>Grouped by the stock regions and by Subject: Central 10 nests, East 5, West 6, No region 3 (two outside every region, one with no location). NEST_15's last check is in Central, so the whole nest is there.</td></tr>
+        <tr><td><code>region-only</code></td><td>Grouped by the stock regions alone: four views.</td></tr>
+        <tr><td><code>no-grouping</code></td><td>Group Data left empty: one view.</td></tr>
         <tr><td><code>wildlife-dynamics</code></td><td>Live, Wildlife Dynamics test instance: Nest Check events from April 2023 to February 2024, a 60-day interval. Needs that connection's settings in the environment.</td></tr>
+        <tr><td><code>wildlife-dynamics-regions</code></td><td>The same, grouped by the <em>ROIs</em> feature group and by Subject. Every nest lies in its one region, so the numbers equal the ungrouped ones.</td></tr>
       </tbody>
     </table>
-    <pre><code>./dev/pytest-cli.sh stationary-subject-sighting --all --mock-only    # the two synthetic cases
+    <pre><code>./dev/pytest-cli.sh stationary-subject-sighting --all --mock-only    # the five synthetic cases
 ./dev/pytest-cli.sh stationary-subject-sighting --case wildlife-dynamics --skip-setup</code></pre>
-    <p>In a mock case every EarthRanger step returns its package's example data, except Label Event Details, which is given <code>dev/mock-io/process-events-details.example-return.parquet</code>. Rebuild that file with the script, never by hand:</p>
+    <p>In a mock case every EarthRanger step returns its package's example data, except Label Event Details, which is given <code>dev/mock-io/process-events-details.example-return.parquet</code>. A spatial grouper gets the platform's stock regions, whose feature group is named <code>SpatialGrouperTest</code>; a mock case must use that name. Rebuild that file with the script, never by hand:</p>
     <pre><code>pixi run --manifest-path ecoscope-workflows-stationary-subject-sighting-workflow/pixi.toml \
     python dev/fixtures/build_mock_fixtures.py</code></pre>
     <p>Outputs land in <code>/tmp/workflow-test-results/stationary-subject-sighting/&lt;case&gt;/</code>. The CLI exits 0 even when a run fails; <code>pytest-cli.sh</code> reads <code>result.json</code> and reports the error.</p>

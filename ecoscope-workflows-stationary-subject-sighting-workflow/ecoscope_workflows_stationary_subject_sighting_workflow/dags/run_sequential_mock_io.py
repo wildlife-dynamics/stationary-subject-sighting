@@ -12,16 +12,32 @@ from typing import Any
 
 from ecoscope.platform.tasks.config import set_workflow_details as set_workflow_details
 from ecoscope.platform.tasks.filter import set_time_range as set_time_range
+from ecoscope.platform.tasks.groupby import set_groupers as set_groupers
 from ecoscope.platform.tasks.io import set_er_connection as set_er_connection
 from ecoscope.platform.tasks.skip import (
     any_dependency_skipped as any_dependency_skipped,
 )
 from ecoscope.platform.tasks.skip import any_is_empty_df as any_is_empty_df
+from ecoscope.platform.tasks.transformation import (
+    extract_spatial_grouper_feature_group_names as extract_spatial_grouper_feature_group_names,
+)
 from wt_contracts import validate as _validate
 from wt_task import task
 from wt_task.testing import create_func_magicmock  # 🧪
 
 from .. import metadata as _metadata
+
+get_spatial_features_group = create_func_magicmock(  # 🧪
+    anchor="ecoscope.platform.tasks.io",  # 🧪
+    func_name="get_spatial_features_group",  # 🧪
+)  # 🧪
+from ecoscope.platform.tasks.skip import never as never
+from ecoscope.platform.tasks.transformation import (
+    resolve_spatial_feature_groups_for_spatial_groupers as resolve_spatial_feature_groups_for_spatial_groupers,
+)
+from ecoscope_workflows_ext_custom.tasks.transformation import (
+    spatial_groupers_only as spatial_groupers_only,
+)
 
 get_events = create_func_magicmock(  # 🧪
     anchor="ecoscope.platform.tasks.io",  # 🧪
@@ -41,7 +57,6 @@ get_visit_status_order = create_func_magicmock(  # 🧪
     func_name="get_visit_status_order",  # 🧪
 )  # 🧪
 from ecoscope.platform.tasks.analysis import dataframe_count as dataframe_count
-from ecoscope.platform.tasks.groupby import set_groupers as set_groupers
 from ecoscope.platform.tasks.groupby import split_groups as split_groups
 from ecoscope.platform.tasks.io import persist_df as persist_df
 from ecoscope.platform.tasks.io import persist_text as persist_text
@@ -60,7 +75,6 @@ from ecoscope.platform.tasks.results import (
 from ecoscope.platform.tasks.results import draw_table as draw_table
 from ecoscope.platform.tasks.results import gather_dashboard as gather_dashboard
 from ecoscope.platform.tasks.results import merge_widget_views as merge_widget_views
-from ecoscope.platform.tasks.skip import never as never
 from ecoscope.platform.tasks.transformation import filter_df as filter_df
 from ecoscope_workflows_ext_custom.tasks.analysis import (
     prepare_subject_visits as prepare_subject_visits,
@@ -73,6 +87,9 @@ from ecoscope_workflows_ext_custom.tasks.results import (
 )
 from ecoscope_workflows_ext_custom.tasks.results import (
     draw_subject_visit_timeline as draw_subject_visit_timeline,
+)
+from ecoscope_workflows_ext_custom.tasks.transformation import (
+    broadcast_to_views as broadcast_to_views,
 )
 
 
@@ -130,6 +147,94 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(time_format="%d %b %Y", **(params.get("time_range") or {}))
+        .call()
+    )
+
+    groupers = (
+        task(set_groupers)
+        .validate()
+        .set_task_instance_id("groupers")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(**(params.get("groupers") or {}))
+        .call()
+    )
+
+    spatial_group_names = (
+        task(extract_spatial_grouper_feature_group_names)
+        .validate()
+        .set_task_instance_id("spatial_group_names")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(groupers=groupers, **(params.get("spatial_group_names") or {}))
+        .call()
+    )
+
+    spatial_feature_groups = (
+        task(get_spatial_features_group)
+        # 🧪 validation omitted for mocked IO task (returns pre-loaded example data)
+        .set_task_instance_id("spatial_feature_groups")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(client=er_client_name, **(params.get("spatial_feature_groups") or {}))
+        .map(argnames=["spatial_features_group_name"], argvalues=spatial_group_names)
+    )
+
+    resolved_groupers = (
+        task(resolve_spatial_feature_groups_for_spatial_groupers)
+        .validate()
+        .set_task_instance_id("resolved_groupers")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            groupers=groupers,
+            spatial_feature_groups=spatial_feature_groups,
+            **(params.get("resolved_groupers") or {}),
+        )
+        .call()
+    )
+
+    region_groupers = (
+        task(spatial_groupers_only)
+        .validate()
+        .set_task_instance_id("region_groupers")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(groupers=resolved_groupers, **(params.get("region_groupers") or {}))
         .call()
     )
 
@@ -249,7 +354,47 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             time_range=time_range,
             date_format="%Y-%m-%d %H:%M",
             status_order=status_order,
+            groupers=resolved_groupers,
+            no_region_label="No region",
             **(params.get("visits") or {}),
+        )
+        .call()
+    )
+
+    region_visits = (
+        task(split_groups)
+        .validate()
+        .set_task_instance_id("region_visits")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            df=visits, groupers=region_groupers, **(params.get("region_visits") or {})
+        )
+        .call()
+    )
+
+    view_visits = (
+        task(split_groups)
+        .validate()
+        .set_task_instance_id("view_visits")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            df=visits, groupers=resolved_groupers, **(params.get("view_visits") or {})
         )
         .call()
     )
@@ -277,6 +422,28 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    region_summary = (
+        task(summarize_subject_visits)
+        .validate()
+        .set_task_instance_id("region_summary")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            settings=visit_settings,
+            time_range=time_range,
+            date_format="%Y-%m-%d",
+            **(params.get("region_summary") or {}),
+        )
+        .mapvalues(argnames=["visits"], argvalues=region_visits)
+    )
+
     subject_count = (
         task(dataframe_count)
         .validate()
@@ -290,12 +457,53 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
-        .partial(df=summary, **(params.get("subject_count") or {}))
+        .partial(**(params.get("subject_count") or {}))
+        .mapvalues(argnames=["df"], argvalues=region_summary)
+    )
+
+    subject_count_views = (
+        task(broadcast_to_views)
+        .validate()
+        .set_task_instance_id("subject_count_views")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            values=subject_count,
+            views=view_visits,
+            **(params.get("subject_count_views") or {}),
+        )
         .call()
     )
 
-    subject_count_widget = (
+    subject_count_widgets = (
         task(create_single_value_widget_single_view)
+        .validate()
+        .set_task_instance_id("subject_count_widgets")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            title="Subjects Monitored",
+            decimal_places=0,
+            **(params.get("subject_count_widgets") or {}),
+        )
+        .map(argnames=["view", "data"], argvalues=subject_count_views)
+    )
+
+    subject_count_widget = (
+        task(merge_widget_views)
         .validate()
         .set_task_instance_id("subject_count_widget")
         .handle_errors()
@@ -308,10 +516,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            title="Subjects Monitored",
-            decimal_places=0,
-            data=subject_count,
-            **(params.get("subject_count_widget") or {}),
+            widgets=subject_count_widgets, **(params.get("subject_count_widget") or {})
         )
         .call()
     )
@@ -329,12 +534,53 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
-        .partial(df=visits, **(params.get("visit_count") or {}))
+        .partial(**(params.get("visit_count") or {}))
+        .mapvalues(argnames=["df"], argvalues=region_visits)
+    )
+
+    visit_count_views = (
+        task(broadcast_to_views)
+        .validate()
+        .set_task_instance_id("visit_count_views")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            values=visit_count,
+            views=view_visits,
+            **(params.get("visit_count_views") or {}),
+        )
         .call()
     )
 
-    visit_count_widget = (
+    visit_count_widgets = (
         task(create_single_value_widget_single_view)
+        .validate()
+        .set_task_instance_id("visit_count_widgets")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            title="Visits",
+            decimal_places=0,
+            **(params.get("visit_count_widgets") or {}),
+        )
+        .map(argnames=["view", "data"], argvalues=visit_count_views)
+    )
+
+    visit_count_widget = (
+        task(merge_widget_views)
         .validate()
         .set_task_instance_id("visit_count_widget")
         .handle_errors()
@@ -347,10 +593,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            title="Visits",
-            decimal_places=0,
-            data=visit_count,
-            **(params.get("visit_count_widget") or {}),
+            widgets=visit_count_widgets, **(params.get("visit_count_widget") or {})
         )
         .call()
     )
@@ -369,7 +612,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            df=summary,
             column_name="Overdue",
             op="equal",
             value="Yes",
@@ -377,7 +619,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             values=None,
             **(params.get("overdue_subjects") or {}),
         )
-        .call()
+        .mapvalues(argnames=["df"], argvalues=region_summary)
     )
 
     overdue_count = (
@@ -392,14 +634,14 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
-        .partial(df=overdue_subjects, **(params.get("overdue_count") or {}))
-        .call()
+        .partial(**(params.get("overdue_count") or {}))
+        .mapvalues(argnames=["df"], argvalues=overdue_subjects)
     )
 
-    overdue_count_widget = (
-        task(create_single_value_widget_single_view)
+    overdue_count_views = (
+        task(broadcast_to_views)
         .validate()
-        .set_task_instance_id("overdue_count_widget")
+        .set_task_instance_id("overdue_count_views")
         .handle_errors()
         .with_tracing()
         .skipif(
@@ -409,10 +651,48 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
+            values=overdue_count,
+            views=view_visits,
+            **(params.get("overdue_count_views") or {}),
+        )
+        .call()
+    )
+
+    overdue_count_widgets = (
+        task(create_single_value_widget_single_view)
+        .validate()
+        .set_task_instance_id("overdue_count_widgets")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
             title="Overdue Subjects",
             decimal_places=0,
-            data=overdue_count,
-            **(params.get("overdue_count_widget") or {}),
+            **(params.get("overdue_count_widgets") or {}),
+        )
+        .map(argnames=["view", "data"], argvalues=overdue_count_views)
+    )
+
+    overdue_count_widget = (
+        task(merge_widget_views)
+        .validate()
+        .set_task_instance_id("overdue_count_widget")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            widgets=overdue_count_widgets, **(params.get("overdue_count_widget") or {})
         )
         .call()
     )
@@ -431,12 +711,11 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            visits=visits,
             settings=visit_settings,
             time_range=time_range,
             **(params.get("overview_timeline") or {}),
         )
-        .call()
+        .mapvalues(argnames=["visits"], argvalues=region_visits)
     )
 
     overview_timeline_url = (
@@ -453,17 +732,54 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            text=overview_timeline,
             root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            filename="visit_timeline_all_subjects.html",
-            filename_suffix=None,
             **(params.get("overview_timeline_url") or {}),
+        )
+        .mapvalues(argnames=["text"], argvalues=overview_timeline)
+    )
+
+    overview_timeline_views = (
+        task(broadcast_to_views)
+        .validate()
+        .set_task_instance_id("overview_timeline_views")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            values=overview_timeline_url,
+            views=view_visits,
+            **(params.get("overview_timeline_views") or {}),
         )
         .call()
     )
 
-    overview_timeline_widget = (
+    overview_timeline_widgets = (
         task(create_plot_widget_single_view)
+        .validate()
+        .set_task_instance_id("overview_timeline_widgets")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            title="Visits to Every Subject",
+            **(params.get("overview_timeline_widgets") or {}),
+        )
+        .map(argnames=["view", "data"], argvalues=overview_timeline_views)
+    )
+
+    overview_timeline_widget = (
+        task(merge_widget_views)
         .validate()
         .set_task_instance_id("overview_timeline_widget")
         .handle_errors()
@@ -476,8 +792,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            title="Visits to Every Subject",
-            data=overview_timeline_url,
+            widgets=overview_timeline_widgets,
             **(params.get("overview_timeline_widget") or {}),
         )
         .call()
@@ -497,7 +812,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            dataframe=summary,
             columns=[
                 "Subject",
                 "Visits",
@@ -520,7 +834,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             },
             **(params.get("summary_table") or {}),
         )
-        .call()
+        .mapvalues(argnames=["dataframe"], argvalues=region_summary)
     )
 
     summary_table_url = (
@@ -537,17 +851,53 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            text=summary_table,
             root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            filename="monitoring_summary.html",
-            filename_suffix=None,
             **(params.get("summary_table_url") or {}),
+        )
+        .mapvalues(argnames=["text"], argvalues=summary_table)
+    )
+
+    summary_table_views = (
+        task(broadcast_to_views)
+        .validate()
+        .set_task_instance_id("summary_table_views")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            values=summary_table_url,
+            views=view_visits,
+            **(params.get("summary_table_views") or {}),
         )
         .call()
     )
 
-    summary_table_widget = (
+    summary_table_widgets = (
         task(create_table_widget_single_view)
+        .validate()
+        .set_task_instance_id("summary_table_widgets")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            title="Monitoring Summary", **(params.get("summary_table_widgets") or {})
+        )
+        .map(argnames=["view", "data"], argvalues=summary_table_views)
+    )
+
+    summary_table_widget = (
+        task(merge_widget_views)
         .validate()
         .set_task_instance_id("summary_table_widget")
         .handle_errors()
@@ -560,44 +910,8 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            title="Monitoring Summary",
-            data=summary_table_url,
-            **(params.get("summary_table_widget") or {}),
+            widgets=summary_table_widgets, **(params.get("summary_table_widget") or {})
         )
-        .call()
-    )
-
-    groupers = (
-        task(set_groupers)
-        .validate()
-        .set_task_instance_id("groupers")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(groupers=[{"index_name": "Subject"}], **(params.get("groupers") or {}))
-        .call()
-    )
-
-    subject_visits = (
-        task(split_groups)
-        .validate()
-        .set_task_instance_id("subject_visits")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(df=visits, groupers=groupers, **(params.get("subject_visits") or {}))
         .call()
     )
 
@@ -624,7 +938,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             output_type="html",
             **(params.get("subject_timeline") or {}),
         )
-        .mapvalues(argnames=["visits"], argvalues=subject_visits)
+        .mapvalues(argnames=["visits"], argvalues=view_visits)
     )
 
     subject_timeline_url = (
@@ -700,6 +1014,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         )
         .partial(
             columns=[
+                "Subject",
                 "Visit",
                 "Date",
                 "Status",
@@ -718,7 +1033,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             },
             **(params.get("subject_table") or {}),
         )
-        .mapvalues(argnames=["dataframe"], argvalues=subject_visits)
+        .mapvalues(argnames=["dataframe"], argvalues=view_visits)
     )
 
     subject_table_url = (
@@ -879,7 +1194,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
                 subject_table_widget,
             ],
             time_range=time_range,
-            groupers=groupers,
+            groupers=resolved_groupers,
             files=csv_files,
             **(params.get("dashboard") or {}),
         )

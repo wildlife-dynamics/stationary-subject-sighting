@@ -30,7 +30,7 @@ requirements:
     channel: https://repo.prefix.dev/ecoscope-workflows/
 
   - name: ecoscope-workflows-ext-custom
-    version: "0.3.4.*"
+    version: "0.3.6.*"
     channel: https://repo.prefix.dev/ecoscope-workflows-custom/
 
   - name: pydeck
@@ -282,6 +282,13 @@ workflow:
       time_range: ${{ workflow.time_range.return }}
       lanes: Status
       lane_height: 40
+      # The rows from the bottom up, so a season reads as a line that climbs. Statuses not
+      # named here keep their usual order above these.
+      status_row_order:
+        - Inactive
+        - In progress
+        - Success
+        - Post fledging
       layout_style: null
       output_type: html
     mapvalues:

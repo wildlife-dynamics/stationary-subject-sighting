@@ -619,6 +619,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             time_range=time_range,
             lanes="Status",
             lane_height=40,
+            status_row_order=["Inactive", "In progress", "Success", "Post fledging"],
             layout_style=None,
             output_type="html",
             **(params.get("subject_timeline") or {}),

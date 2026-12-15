@@ -106,7 +106,8 @@ above stay the same.
 ![Status at Each Visit for one subject (synthetic data)](docs/assets/subject-timeline.png)
 
 **Status at Each Visit** has a row per status, so the line shows how the subject's status moved
-from one visit to the next. A red section is a gap over the interval.
+from one visit to the next. A red section is a gap over the interval. The rows are in a set order
+from the bottom up: Inactive, In progress, Success, Post fledging; other statuses sit above.
 
 ![Visit History for one subject (synthetic data)](docs/assets/visit-history.png)
 

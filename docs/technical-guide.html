@@ -63,7 +63,7 @@
         <tr><td>20–22</td><td>Draw, Save and widget: Monitoring Summary</td><td><code>draw_table</code>, <code>persist_text</code>, <code>create_table_widget_single_view</code></td><td>The twelve summary columns; sorting, filtering and download on. <code>monitoring_summary.html</code>.</td></tr>
         <tr><td>23</td><td>Group by Subject (<code>groupers</code>)</td><td><code>set_groupers</code></td><td>Fixed: <code>index_name: Subject</code>. Not on the form.</td></tr>
         <tr><td>24</td><td>Split Visits by Subject (<code>subject_visits</code>)</td><td><code>split_groups</code></td><td>One table of visits per subject.</td></tr>
-        <tr><td>25–28</td><td>Subject Timeline: draw, save, views, merge</td><td><code>draw_subject_visit_timeline</code>, <code>persist_text</code>, <code>create_plot_widget_single_view</code>, <code>merge_widget_views</code></td><td><code>lanes: Status</code>, <code>lane_height: 40</code>, HTML output. Title <em>Status at Each Visit</em>.</td></tr>
+        <tr><td>25–28</td><td>Subject Timeline: draw, save, views, merge</td><td><code>draw_subject_visit_timeline</code>, <code>persist_text</code>, <code>create_plot_widget_single_view</code>, <code>merge_widget_views</code></td><td><code>lanes: Status</code>, <code>lane_height: 40</code>, <code>status_row_order: [Inactive, In progress, Success, Post fledging]</code>, HTML output. Title <em>Status at Each Visit</em>. See <a href="#colours">status colours and rows</a>.</td></tr>
         <tr><td>29–32</td><td>Visit Table: draw, save, views, merge</td><td><code>draw_table</code>, <code>persist_text</code>, <code>create_table_widget_single_view</code>, <code>merge_widget_views</code></td><td>Nine columns, Visit to Serial Number; sorting and download on, filtering off. Title <em>Visit History</em>.</td></tr>
         <tr><td>33–35</td><td>Save Visits CSV, Save Monitoring Summary CSV, CSV Files</td><td><code>persist_df</code>, <code>create_files_single_view</code></td><td><code>visits.csv</code> (ten columns, Subject to Serial Number) and <code>monitoring_summary.csv</code> (every column), both sanitised.</td></tr>
         <tr><td>36</td><td>Create Dashboard (<code>dashboard</code>)</td><td><code>gather_dashboard</code></td><td>Seven widgets, the Subject grouper and the two CSV files.</td></tr>
@@ -96,7 +96,7 @@
     </ul>
     <p>Only visits inside the time range are read. A subject's last visit before the range is not known to the run, so its first gap is not checked against the interval.</p>
 
-    <h2 id="colours">Status colours and shapes</h2>
+    <h2 id="colours">Status colours, shapes and rows</h2>
     <p>Step 7 reads the schema of each event type in the events and takes the Status field's choices in the order the form lists them. Step 8 gives each status a colour and a marker shape by its place in that list, so a status looks the same in every run, whichever statuses a run happens to contain.</p>
     <ul>
       <li>Statuses not in the list (an old choice, free text) follow it in natural order.</li>
@@ -105,6 +105,7 @@
       <li>Red is not one of the status colours. It is kept for gaps over the interval and overdue subjects.</li>
       <li>If a schema can't be read, or the Status field is free text, the run does not fail: the statuses take their places in natural order instead.</li>
     </ul>
+    <p><strong>Rows of the status chart.</strong> In <em>Status at Each Visit</em> the rows would follow the same list, first at the top. <code>status_row_order</code> in step 25 sets them instead, named from the bottom row up: Inactive, In progress, Success, Post fledging. Statuses not named keep their usual order above those. It moves only the rows; colours, shapes and the legend are unchanged. To change the order, edit the list in <code>spec.yaml</code> and recompile. Names are matched ignoring case and extra spaces.</p>
     <p class="note"><code>get_visit_status_order</code> reads schemas with two private helpers of ecoscope's <code>process_events_details</code>, so the labels match the ones in the events. Check this step first after an ecoscope-platform upgrade.</p>
 
     <h2 id="overview">The overview page (step 17)</h2>
@@ -118,7 +119,7 @@
       <thead><tr><th>Package</th><th>Version</th><th>Tasks used</th></tr></thead>
       <tbody>
         <tr><td><code>ecoscope-platform</code></td><td>==2.43.2</td><td><code>set_workflow_details</code>, <code>set_er_connection</code>, <code>set_time_range</code>, <code>get_events</code>, <code>process_events_details</code>, <code>dataframe_count</code>, <code>filter_df</code>, <code>set_groupers</code>, <code>split_groups</code>, <code>draw_table</code>, <code>persist_text</code>, <code>persist_df</code>, the widget tasks, <code>create_files_single_view</code>, <code>gather_dashboard</code></td></tr>
-        <tr><td><code>ecoscope-workflows-ext-custom</code></td><td>0.3.4.*</td><td><code>set_subject_visit_settings</code>, <code>get_visit_status_order</code>, <code>prepare_subject_visits</code>, <code>summarize_subject_visits</code>, <code>draw_subject_visit_overview</code>, <code>draw_subject_visit_timeline</code></td></tr>
+        <tr><td><code>ecoscope-workflows-ext-custom</code></td><td>0.3.6.*</td><td><code>set_subject_visit_settings</code>, <code>get_visit_status_order</code>, <code>prepare_subject_visits</code>, <code>summarize_subject_visits</code>, <code>draw_subject_visit_overview</code>, <code>draw_subject_visit_timeline</code></td></tr>
         <tr><td><code>pydeck</code></td><td>0.9.2 (conda-forge)</td><td>None directly. ext-custom requires this exact version, and the pin lets the solver take it from conda-forge.</td></tr>
       </tbody>
     </table>
